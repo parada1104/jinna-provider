@@ -1,20 +1,52 @@
 schema: spec-driven
+strict_tdd: false
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+context: |
+  Project: jinna-provider, a standalone Go provider repository.
+  Architecture: standalone topology; GitHub PR flow; main is the integration/base branch.
+  Artifacts: OpenSpec is the canonical planning store.
+  Testing: record `go test ./...`; it is not runnable until a Go module exists.
+  Conventions: follow AGENTS.md, recipe defaults, and red-green-refactor when runnable.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+projects:
+  - path: "."
+    stack: "Go (module not initialized)"
+    test_command: "go test ./..."
+    test_runner: "go test"
+    runnable: false
+    note: "No go.mod exists yet."
+
+testing:
+  strict_tdd: false
+  test_command: "go test ./..."
+  status: recorded-not-runnable
+  reason: "No go.mod exists yet; no runnable project test root is discovered."
+  layers:
+    unit: unavailable
+    integration: unavailable
+    e2e: unavailable
+  coverage: unavailable
+  quality:
+    linter: unavailable
+    type_checker: unavailable
+    formatter: unavailable
+
+rules:
+  proposal:
+    - State scope, non-goals, risks, and rollback considerations.
+  specs:
+    - Use Given/When/Then scenarios and RFC 2119 keywords where applicable.
+  design:
+    - Record architecture decisions and rationale; add sequence diagrams for complex flows.
+  tasks:
+    - Group tasks by phase and keep each task completable in one session.
+  apply:
+    guidelines:
+      - Follow existing project patterns and work in an isolated worktree when implementing changes.
+    tdd: false
+    test_command: "go test ./..."
+  verify:
+    test_command: "go test ./..."
+    build_command: ""
+  archive:
+    - Preserve the dated archive audit trail and warn before destructive deltas.
