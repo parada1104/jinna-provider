@@ -1,0 +1,30 @@
+# Managed by ai-specs. Do not edit by hand.
+# Provenance stamp: [meta] records the CLI version and timestamp of the last
+# sync. [managed.*] records integrity only for CLI-owned override targets;
+# it is not a general content-integrity manifest. git covers the committed
+# project surface; skill/recipe/dep content hashes are not tracked.
+
+[meta]
+cli_version = "0.22.0"
+synced_at = "2026-09-08T12:20:34Z"
+
+[managed."ai-specs/recipes/plan-build-flow/hooks/plan-build-gate.sh"]
+sha256 = "6a4d7c18d405b1725a05344d0b64966e05b2a6b59195c9b9268f9abcf623077a"
+recipe = "plan-build-flow"
+source = "hooks/plan-build-gate.sh"
+kind = "gate"
+policy = "auto"
+
+[managed."ai-specs/recipes/worktree-flow/hooks/worktree-gate.sh"]
+sha256 = "6878e6304bc0dbcf7056b6d8077cc85bd51af002050a72e17b8ff7d27ae85c39"
+recipe = "worktree-flow"
+source = "hooks/worktree-gate.sh"
+kind = "gate"
+policy = "auto"
+
+[managed."ai-specs/recipes/worktree-flow/overrides/bin/worktree-cleanup.sh"]
+sha256 = "db7e980ef5a4264ea9dcd0d7ea64824f5b845ad311b6a8c7a79f7f74270a05b4"
+recipe = "worktree-flow"
+source = "templates/worktree-cleanup.sh"
+kind = "template"
+policy = "auto"
