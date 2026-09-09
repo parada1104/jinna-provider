@@ -1,7 +1,7 @@
 # Publication and release notes
 
 Date: 2026-09-09
-Status: Reviewable first GitHub PR preparation; no commit, push, release, or pull request was performed.
+Status: Reviewable first GitHub release candidate; commits are pushed to `provider-sdd-plan`, but no pull request or release has been created yet.
 
 ## Ownership and distribution decisions
 
@@ -38,5 +38,5 @@ Status: Reviewable first GitHub PR preparation; no commit, push, release, or pul
 
 - PASS: `go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...` reports no vulnerabilities with Go 1.25.14, `github.com/modelcontextprotocol/go-sdk v1.4.1`, and `golang.org/x/sys v0.44.0`.
 - PASS: the project pins Go 1.25.14 in `mise.toml` and both quality/release workflows; the SDK licensing transition is disclosed in `THIRD_PARTY_NOTICES.md` and included in release archives.
-- PENDING: first GitHub Actions run, `go install github.com/parada1104/jinna-provider/cmd/jinna@<tag>` network validation, and an actual GitHub Release. These require repository owner delivery actions and were not attempted here.
+- PENDING: first GitHub Actions run, `go install github.com/parada1104/jinna-provider/cmd/jinna@<tag>` network validation, and an actual GitHub Release. The branch is now available remotely; tagging remains the next delivery action.
 - No live OpenProject credentials were used or required.
