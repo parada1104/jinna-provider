@@ -151,7 +151,7 @@ jinna mcp
 
 The process uses newline-delimited JSON-RPC over stdio. Protocol messages are written only to stdout; diagnostics go to stderr. It exposes named tools for the supported operations and does not expose arbitrary URL/method/body, shell, file, or token-inspection tools.
 
-The selected SDK is `github.com/modelcontextprotocol/go-sdk v1.4.1`, with the `2025-06-18` protocol version. The project baseline is Go 1.25+, pinned to Go 1.25.14 by `mise.toml` and release CI. The SDK is distributed under its upstream Apache-2.0/MIT/CC-BY-4.0 licensing transition; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/mcp.md`](docs/mcp.md).
+The selected SDK is `github.com/modelcontextprotocol/go-sdk v1.4.1`, with the `2025-06-18` protocol version. The project baseline is Go 1.25+, pinned to Go 1.26.12 by `mise.toml` and CI. The SDK is distributed under its upstream Apache-2.0/MIT/CC-BY-4.0 licensing transition; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/mcp.md`](docs/mcp.md).
 
 ## Scope and non-goals
 
