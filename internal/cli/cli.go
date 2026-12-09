@@ -43,7 +43,6 @@ type Command struct {
 	To       int
 	Relation int
 	Type     string
-	Text     string
 
 	PageSize int
 	Offset   int
@@ -101,8 +100,6 @@ func Parse(args []string) (Command, error) {
 		return parseTime(rest)
 	case "memberships":
 		return parseMemberships(rest)
-	case "render":
-		return parseRender(rest)
 	case "revisions":
 		if len(rest) == 0 || rest[0] != "show" {
 			return Command{}, usage("revisions requires subcommand %q", "show")
@@ -358,23 +355,6 @@ func parseMemberships(args []string) (Command, error) {
 		addPaginationOptions(options, command, 100, 1)
 	}, func(command Command, positional []string) (Command, error) {
 		return command, requireNoPositionals(positional)
-	})
-}
-
-func parseRender(args []string) (Command, error) {
-	if len(args) == 0 || args[0] != "markdown" {
-		return Command{}, usage("render requires subcommand %q", "markdown")
-	}
-	return parseLeaf("render markdown", args[1:], func(options map[string]option, command *Command) {
-		options["text"] = option{value: true, set: func(value string) error { command.Text = value; return nil }}
-	}, func(command Command, positional []string) (Command, error) {
-		if err := requireNoPositionals(positional); err != nil {
-			return command, err
-		}
-		if command.Text == "" {
-			return command, errors.New("--text is required")
-		}
-		return command, nil
 	})
 }
 
@@ -762,12 +742,6 @@ func renderResult(command Command, data map[string]any, writer io.Writer) error 
 		renderFields(writer, data, "id", "hours", "spentOn")
 	case "memberships list":
 		renderNamedCollectionTotal(writer, data, "Memberships", func(item map[string]any) string { return row(item, "id") })
-	case "render markdown":
-		if html := valueOr(data, "html", ""); html != "" {
-			fmt.Fprintln(writer, html)
-		} else {
-			return writeJSON(writer, data)
-		}
 	case "revisions show":
 		renderFields(writer, data, "id", "createdAt", "_type")
 	case "wp list":
@@ -1003,8 +977,6 @@ func dispatch(ctx context.Context, client *openproject.Client, command Command) 
 		return client.GetTimeEntry(ctx, command.ID)
 	case "memberships list":
 		return client.ListMemberships(ctx, nullableProject(command.Project), command.PageSize, command.Offset)
-	case "render markdown":
-		return client.RenderMarkdown(ctx, command.Text)
 	case "revisions show":
 		return client.GetRevision(ctx, command.ID)
 	case "wp list":

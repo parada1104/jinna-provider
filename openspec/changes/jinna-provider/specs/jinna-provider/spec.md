@@ -98,10 +98,9 @@ The provider MUST port each operation below with the listed method/path and pres
 | work-package availability | `GET /work_packages/{id}/activities`, `/available_projects`, `/available_relation_candidates`, `/available_watchers`, `/revisions` with page args |
 | revision | `GET /revisions/{id}` |
 | watchers | `GET/POST/DELETE /work_packages/{id}/watchers[/{user}]` |
-| relations | `GET/POST /work_packages/{id}/relations`, `DELETE /relations/{id}` |
+| relations | `GET /relations?filters=[{"involved":{"operator":"=","values":["{id}"]}}]`, `POST /work_packages/{id}/relations`, `DELETE /relations/{id}` |
 | time | `GET /time_entries`, `GET /time_entries/{id}` |
 | memberships | `GET /memberships?pageSize&offset&filters` |
-| markdown | `POST /render/markdown` with `{ "text": text }` |
 
 The implementation MUST preserve the exact assignee fallback rule: a workspace 404 permits one project retry; every other failure propagates.
 
@@ -170,7 +169,7 @@ Update MUST:
 
 ## Requirement 6: CLI compatibility boundary
 
-The `jinna` binary MUST preserve the command grammar in `explore.md`: health/whoami; project/status/type/user/query/priority/category/version lookups; time/membership/render/revision operations; work-package list/show/availability/revision/watchers/relations/form-dump/create/update.
+The `jinna` binary MUST preserve the command grammar in `explore.md`: health/whoami; project/status/type/user/query/priority/category/version lookups; time/membership/revision operations; work-package list/show/availability/revision/watchers/relations/form-dump/create/update.
 
 Leaf commands MUST support `--json` and `--env-file`. Mutating work-package commands MUST support `--merge-json` and `--dry-run`. Invalid JSON argument shapes MUST fail before HTTP. Human-readable output MAY be concise but MUST not alter the core response.
 

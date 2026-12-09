@@ -42,7 +42,7 @@ Implement all operations in the endpoint inventory in `explore.md`, including lo
 
 ### CLI
 
-Publish the `jinna` binary with compatibility-oriented commands: `health`/`whoami`, `projects`, `statuses`, `types`, `users`, `queries`, `priorities`, `categories`, `versions`, `time`, `memberships`, `render markdown`, `revisions`, and `wp` subcommands. Leaf commands support `--json` and `--env-file`; mutating work-package commands support `--merge-json` and `--dry-run` as in the reference.
+Publish the `jinna` binary with compatibility-oriented commands: `health`/`whoami`, `projects`, `statuses`, `types`, `users`, `queries`, `priorities`, `categories`, `versions`, `time`, `memberships`, `revisions`, and `wp` subcommands. Leaf commands support `--json` and `--env-file`; mutating work-package commands support `--merge-json` and `--dry-run` as in the reference.
 
 ### MCP
 

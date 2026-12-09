@@ -85,8 +85,8 @@ P9 full verification and review handoff depends on P2-P8
 ### [x] P2.3 Implement collaboration, time, memberships, and rendering endpoints
 
 - **Goal:** Port watchers, relations, time entries, memberships, and Markdown rendering.
-- **Implement later:** All watcher/relation list/add/remove methods, time list/get, memberships list with project filter, render markdown.
-- **Tests first:** Map to `TestWorkPackageCollaborationEndpoints` and `TestTimeMembershipsRenderEndpoints`; assert 204 returns `{}` and relation body link shape.
+- **Implement later:** All watcher/relation list/add/remove methods, time list/get, memberships list with project filter.
+- **Tests first:** Map to `TestWorkPackageCollaborationEndpoints` and `TestTimeEntriesAndMembershipsEndpoints`; assert 204 returns `{}` and relation body link shape.
 - **Acceptance:** Every inventory row has a request-shape test; delete success never attempts JSON decode of an empty body.
 
 ## Phase P3 — form-backed writes

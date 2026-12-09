@@ -67,13 +67,12 @@ The following is the compatibility baseline. Paths are relative to `/api/v3`; dy
 | `list_work_package_watchers` | `GET /work_packages/{id}/watchers` | `wp watchers list {id}` | Collection with no pagination arguments in baseline. |
 | `add_work_package_watcher` | `POST /work_packages/{id}/watchers/{user}` | `wp watchers add {id} --user` | Empty or object success must be accepted. |
 | `remove_work_package_watcher` | `DELETE /work_packages/{id}/watchers/{user}` | `wp watchers remove {id} --user` | HTTP 204 maps to `{}`. |
-| `list_work_package_relations` | `GET /work_packages/{id}/relations` | `wp relations list {id}` | Preserve relation links. |
+| `list_work_package_relations` | `GET /work_packages/{id}/relations` | `wp relations list {id}` | Preserve relation links. Go client uses `GET /relations?filters=[{"involved":{"operator":"=","values":["{id}"]}}]` since OpenProject v18 (see `openproject-v18-compat`). |
 | `add_work_package_relation` | `POST /work_packages/{id}/relations` with `type` and `_links.to.href` | `wp relations add {id} --to --type` | Link format is `/api/v3/work_packages/{to}`. |
 | `remove_relation` | `DELETE /relations/{id}` | `wp relations remove --relation` | HTTP 204 maps to `{}`. |
 | `list_time_entries` | `GET /time_entries?pageSize&offset&filters` | `time list` | Preserve JSON filter encoding. |
 | `get_time_entry` | `GET /time_entries/{id}` | `time show {id}` | Return raw time entry. |
 | `list_memberships` | `GET /memberships?pageSize&offset&filters` | `memberships list [--project]` | Project filter is `[{"project": {"operator": "=", "values": [str(project)]}}]`; preserve exact JSON encoding. |
-| `render_markdown` | `POST /render/markdown` with `{"text": text}` | `render markdown --text` | Return raw render response. |
 | `get_create_work_package_form` | `POST /projects/{project}/work_packages/form` | `wp form-dump-create --project` | Send optional object body; never commit. |
 | `create_work_package` | `POST .../form` (bootstrap), `POST .../form` (validate), then dynamic commit `POST` | `wp create` | Merge server payload, flags, and JSON overlay; `--dry-run` stops after validation. |
 | `update_work_package` | `GET /work_packages/{id}`, `POST /work_packages/{id}/form`, then dynamic commit `PATCH` | `wp update` | Require `lockVersion`; `--dry-run` stops after validation. |
@@ -93,7 +92,6 @@ The parser defines these leaf commands and options. The Go CLI must preserve com
 - `categories list --project`; `versions list --project`.
 - `time list --page-size --offset --filters`; `time show ID`.
 - `memberships list [--project] --page-size --offset`.
-- `render markdown --text`.
 - `revisions show ID`.
 - `wp list --project --page-size --offset --filters`; `wp show ID`; `wp activities ID --page-size --offset`; `wp available-projects ID --page-size --offset`; `wp relation-candidates ID --page-size --offset`; `wp available-watchers ID --page-size --offset`; `wp revisions ID --page-size --offset`.
 - `wp watchers list ID`; `wp watchers add ID --user`; `wp watchers remove ID --user`.
@@ -118,7 +116,7 @@ The Python suite contains 13 client-flow tests in `tests/test_client_flows.py` a
 | `test_available_assignees_workspace_then_project_fallback` | `TestAssigneeWorkspace404ProjectFallback` | Fallback only on 404 and in fixed order. |
 | `test_queries_and_lookup_endpoints` | `TestQueriesAndLookupEndpoints` | Queries, defaults, priorities, categories, versions. |
 | `test_work_package_collaboration_endpoints` | `TestWorkPackageCollaborationEndpoints` | Activities, watchers, relations, 204 handling. |
-| `test_time_memberships_render_endpoints` | `TestTimeMembershipsRenderEndpoints` | Time entries, membership filters, markdown rendering. |
+| `test_time_memberships_render_endpoints` | `TestTimeEntriesAndMembershipsEndpoints` | Time entries and membership filters; the markdown renderer was retired for OpenProject v18. |
 | `test_work_package_availability_and_revisions_endpoints` | `TestAvailabilityAndRevisionEndpoints` | Availability collections, pagination, revision detail. |
 | `test_revision_not_found_raises_api_error` | `TestRevisionNotFoundAPIError` | 404 error propagation. |
 | `test_package_name_from_requirement` | No port; `TestBinaryStartsWithoutPython` | Python dependency parsing is obsolete for a Go binary; replace with distribution smoke test. |

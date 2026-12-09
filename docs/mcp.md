@@ -97,7 +97,7 @@ The selected dependency is:
 - SDK: [`github.com/modelcontextprotocol/go-sdk v1.4.1`](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp@v1.4.1)
 - MCP protocol: `2025-06-18`, supported by v1.4.1; see the [`v1.4.1 protocol source`](https://github.com/modelcontextprotocol/go-sdk/blob/v1.4.1/mcp/shared.go).
 - SDK license: the upstream Apache-2.0/MIT/CC-BY-4.0 licensing transition; see [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
-- Go baseline: `1.25+`; release builds pin Go `1.25.14` through `mise.toml` and GitHub Actions.
+- Go baseline: `1.25+`; release builds pin Go `1.26.11` through `mise.toml` and GitHub Actions.
 
 The v1.4.1 upgrade resolves the reachable SDK advisories reported for v1.3.1. This section describes the selected local implementation, not a claim that an official OpenProject server uses the same SDK or protocol release. The provider distribution includes the applicable upstream licensing notice in `THIRD_PARTY_NOTICES.md`.
 
@@ -132,7 +132,6 @@ work_package_relations_list
 time_entries_list
 time_entry_get
 memberships_list
-render_markdown
 ```
 
 Common input names are `project_id`, `work_package_id`, `query_id`, `revision_id`, and `time_entry_id`. Collection tools accept optional `page_size` and `offset`, and list tools that support API filters accept a JSON `filters` array. `memberships_list` accepts an optional `project_id` and generates the OpenProject project equality filter.

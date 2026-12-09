@@ -60,7 +60,7 @@ func TestCompatibilityMatrixCoversPythonInventoryAndFlows(t *testing.T) {
 		"list_work_package_activities", "list_work_package_available_projects", "list_work_package_available_relation_candidates",
 		"list_work_package_available_watchers", "list_work_package_revisions", "get_revision", "list_work_package_watchers",
 		"add_work_package_watcher", "remove_work_package_watcher", "list_work_package_relations", "add_work_package_relation",
-		"remove_relation", "list_time_entries", "get_time_entry", "list_memberships", "render_markdown",
+		"remove_relation", "list_time_entries", "get_time_entry", "list_memberships",
 		"get_create_work_package_form", "create_work_package", "update_work_package",
 	}
 	if len(matrix.Inventory) != len(wantMethods) {

@@ -39,7 +39,7 @@ go build -o ./bin/jinna ./cmd/jinna
 ./bin/jinna version
 ```
 
-`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.25.14 with Mise and release CI); release artifacts do not require Go, Mise, or a Python runtime.
+`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.26.11 with Mise and CI); release artifacts do not require Go, Mise, or a Python runtime.
 
 ## Configure a connection
 
@@ -118,7 +118,6 @@ The following table maps the public Python `jinna-pm` command grammar to `jinna`
 | `time list` | time entries | `GET /time_entries?pageSize&offset&filters`; defaults `50`, `1` |
 | `time show ID` | time entry detail | `GET /time_entries/{id}` |
 | `memberships list [--project PROJECT]` | memberships | `GET /memberships?pageSize&offset&filters`; defaults `100`, `1`; project filter is generated |
-| `render markdown --text MARKDOWN` | Markdown rendering | `POST /render/markdown` with `{ "text": "..." }` |
 | `revisions show ID` | revision detail | `GET /revisions/{id}` |
 | `wp list --project PROJECT` | project work packages | `GET /projects/{project}/work_packages?pageSize&offset&filters`; defaults `50`, `1` |
 | `wp show ID` | work package detail | `GET /work_packages/{id}` |
@@ -130,7 +129,7 @@ The following table maps the public Python `jinna-pm` command grammar to `jinna`
 | `wp watchers list ID` | watcher collection | `GET /work_packages/{id}/watchers` |
 | `wp watchers add ID --user USER_ID` | add watcher | `POST /work_packages/{id}/watchers/{user}` |
 | `wp watchers remove ID --user USER_ID` | remove watcher | `DELETE /work_packages/{id}/watchers/{user}`; 204 becomes `{}` |
-| `wp relations list ID` | relation collection | `GET /work_packages/{id}/relations` |
+| `wp relations list ID` | relations involving the work package (as `from` or `to`) | `GET /relations?filters=[{"involved":{"operator":"=","values":["{id}"]}}]`; OpenProject v18 answers the old `GET /work_packages/{id}/relations` with a 308 to this query; page size is the server default |
 | `wp relations add ID --to WP_ID --type TYPE` | add relation | `POST /work_packages/{id}/relations` with relation type and `_links.to.href` |
 | `wp relations remove --relation RELATION_ID` | remove relation | `DELETE /relations/{id}`; 204 becomes `{}` |
 | `wp form-dump-create --project PROJECT` | create-form inspection | `POST /projects/{project}/work_packages/form` with `{}` or the supplied object; never commits |

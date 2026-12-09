@@ -37,7 +37,6 @@ func TestParseCommandGroupsAndRequiredArguments(t *testing.T) {
 		{name: "time list", args: []string{"time", "list", "--filters", "[]"}, want: "time list"},
 		{name: "time show", args: []string{"time", "show", "17"}, want: "time show"},
 		{name: "memberships", args: []string{"memberships", "list", "--project", "alpha"}, want: "memberships list"},
-		{name: "render", args: []string{"render", "markdown", "--text", "**hello**"}, want: "render markdown"},
 		{name: "revision", args: []string{"revisions", "show", "9"}, want: "revisions show"},
 		{name: "wp list", args: []string{"wp", "list", "--project", "alpha", "--filters", "[]"}, want: "wp list"},
 		{name: "wp show", args: []string{"wp", "show", "9"}, want: "wp show"},
@@ -80,7 +79,7 @@ func TestParseCommandGroupsAndRequiredArguments(t *testing.T) {
 		{name: "missing project", args: []string{"types", "list"}},
 		{name: "missing id", args: []string{"wp", "show"}},
 		{name: "bad id", args: []string{"queries", "show", "not-a-number"}},
-		{name: "missing markdown", args: []string{"render", "markdown"}},
+		{name: "retired markdown renderer", args: []string{"render", "markdown", "--text", "**hello**"}},
 		{name: "empty update", args: []string{"wp", "update", "9"}},
 	} {
 		t.Run("reject "+tt.name, func(t *testing.T) {
@@ -174,6 +173,25 @@ func TestRunUsageErrorDoesNotMakeRequest(t *testing.T) {
 	}
 	if strings.Contains(stderr.String(), "secret") {
 		t.Fatalf("stderr leaked token: %q", stderr.String())
+	}
+}
+
+func TestRunRejectsRetiredMarkdownRendererWithoutRequest(t *testing.T) {
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) { called = true }))
+	defer server.Close()
+	t.Setenv("OPENPROJECT_BASE_URL", server.URL)
+	t.Setenv("OPENPROJECT_API_TOKEN", "secret")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"render", "markdown", "--text", "**hello**"}, &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("Run() code = %d, want 2", code)
+	}
+	if called {
+		t.Fatal("retired command made an HTTP request")
+	}
+	if stdout.Len() != 0 || stderr.String() != "usage error: unknown command \"render\"\n" {
+		t.Fatalf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
 	}
 }
 

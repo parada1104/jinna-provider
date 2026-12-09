@@ -128,9 +128,6 @@ type membershipsListInput struct {
 	ProjectID *identifier `json:"project_id,omitempty" jsonschema:"optional project identifier"`
 	paginationInput
 }
-type renderMarkdownInput struct {
-	Text string `json:"text" jsonschema:"markdown source text"`
-}
 
 // inputSchema derives the SDK schema from the typed input and widens only
 // identifier fields to the documented string-or-integer representation.
@@ -283,11 +280,6 @@ func registerReadTools(server *Server) {
 		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
 		InputSchema: inputSchema[membershipsListInput]("project_id"),
 	}, server.membershipsList)
-	sdk.AddTool(server.sdkServer, &sdk.Tool{
-		Name:        "render_markdown",
-		Description: "Render markdown through OpenProject and return the raw response.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
-	}, server.renderMarkdown)
 }
 
 func (s *Server) toolClient() (*openproject.Client, error) {
@@ -613,14 +605,5 @@ func (s *Server) membershipsList(ctx context.Context, _ *sdk.CallToolRequest, in
 		projectID = value
 	}
 	output, err := client.ListMemberships(ctx, projectID, paginationArgs(input.paginationInput, 100)...)
-	return nil, output, err
-}
-
-func (s *Server) renderMarkdown(ctx context.Context, _ *sdk.CallToolRequest, input renderMarkdownInput) (*sdk.CallToolResult, map[string]any, error) {
-	client, err := s.toolClient()
-	if err != nil {
-		return nil, nil, err
-	}
-	output, err := client.RenderMarkdown(ctx, input.Text)
 	return nil, output, err
 }
