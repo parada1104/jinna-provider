@@ -36,7 +36,7 @@ The public grammar is preserved as follows:
 | Saved queries | `jinna queries list [--project P]`, `jinna queries show ID`, `jinna queries default [--project P]` |
 | Priorities/categories/versions | `jinna priorities list`, `jinna categories list --project P`, `jinna versions list --project P` |
 | Time and membership | `jinna time list`, `jinna time show ID`, `jinna memberships list [--project P]` |
-| Markdown and revision | `jinna render markdown --text TEXT`, `jinna revisions show ID` |
+| Revision | `jinna revisions show ID` |
 | Work-package read | `jinna wp list --project P`, `jinna wp show ID`, `jinna wp activities ID`, `jinna wp available-projects ID`, `jinna wp relation-candidates ID`, `jinna wp available-watchers ID`, `jinna wp revisions ID` |
 | Watchers and relations | `jinna wp watchers {list,add,remove} ...`, `jinna wp relations {list,add,remove} ...` |
 | Create form | `jinna wp form-dump-create --project P` |

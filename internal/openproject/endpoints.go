@@ -195,11 +195,15 @@ func (c *Client) RemoveWorkPackageWatcher(ctx context.Context, workPackageID, us
 	return c.RequestJSON(ctx, "DELETE", c.endpoint(path), nil, nil)
 }
 
-// ListWorkPackageRelations returns the raw relation collection for a work
-// package.
+// ListWorkPackageRelations returns the raw collection of relations involving a
+// work package. OpenProject v18 answers the old work_packages/{id}/relations
+// listing with a 308 to this same /relations query, so it is called directly.
 func (c *Client) ListWorkPackageRelations(ctx context.Context, workPackageID any) (map[string]any, error) {
-	path := "work_packages/" + identifier(workPackageID) + "/relations"
-	return c.RequestJSON(ctx, "GET", c.endpoint(path), nil, nil)
+	filters, err := json.Marshal([]map[string]any{{"involved": map[string]any{"operator": "=", "values": []string{identifier(workPackageID)}}}})
+	if err != nil {
+		return nil, err
+	}
+	return c.RequestJSON(ctx, "GET", c.endpoint("relations"), nil, url.Values{"filters": {string(filters)}})
 }
 
 // AddWorkPackageRelation creates a relation whose target is represented by the
@@ -255,12 +259,6 @@ func (c *Client) ListMemberships(ctx context.Context, projectID any, pagination 
 		return nil, err
 	}
 	return c.RequestJSON(ctx, "GET", c.endpoint("memberships"), nil, params)
-}
-
-// RenderMarkdown sends markdown to OpenProject's APIv3 renderer and returns its
-// raw response.
-func (c *Client) RenderMarkdown(ctx context.Context, text string) (map[string]any, error) {
-	return c.RequestJSON(ctx, "POST", c.endpoint("render/markdown"), map[string]any{"text": text}, nil)
 }
 
 func (c *Client) postCreateWorkPackageForm(ctx context.Context, projectID any, body map[string]any) (map[string]any, error) {

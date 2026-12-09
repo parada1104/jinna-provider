@@ -78,7 +78,7 @@ func TestRequestJSONSendsAuthHeadersURLQueryAndBody(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(client.Close)
-			got, err := client.RequestJSON(context.Background(), http.MethodPost, "/render/markdown", map[string]any{"text": "**hi**"}, url.Values{"pageSize": {"25"}, "filters": {`[{"status_id":{"operator":"o"}}]`}})
+			got, err := client.RequestJSON(context.Background(), http.MethodPost, "/time_entries", map[string]any{"text": "**hi**"}, url.Values{"pageSize": {"25"}, "filters": {`[{"status_id":{"operator":"o"}}]`}})
 			if err != nil {
 				t.Fatalf("RequestJSON() error = %v", err)
 			}
@@ -88,7 +88,7 @@ func TestRequestJSONSendsAuthHeadersURLQueryAndBody(t *testing.T) {
 			if seen == nil {
 				t.Fatal("transport saw no request")
 			}
-			if seen.Method != http.MethodPost || seen.URL.String() != "https://op.example.test/api/v3/render/markdown?filters=%5B%7B%22status_id%22%3A%7B%22operator%22%3A%22o%22%7D%7D%5D&pageSize=25" {
+			if seen.Method != http.MethodPost || seen.URL.String() != "https://op.example.test/api/v3/time_entries?filters=%5B%7B%22status_id%22%3A%7B%22operator%22%3A%22o%22%7D%7D%5D&pageSize=25" {
 				t.Fatalf("request = %s %s", seen.Method, seen.URL)
 			}
 			if seen.Header.Get("Accept") != "application/hal+json, application/json" {

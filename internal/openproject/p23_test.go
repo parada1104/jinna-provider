@@ -41,10 +41,11 @@ func TestWorkPackageCollaborationEndpoints(t *testing.T) {
 			if r.Method == http.MethodDelete {
 				return endpointResponse(http.StatusNoContent, "", r), nil
 			}
-		case "/api/v3/work_packages/10/relations":
+		case "/api/v3/relations":
 			if r.Method == http.MethodGet {
 				return endpointResponse(http.StatusOK, `{"_type":"Collection","_embedded":{"elements":[{"id":12,"type":"follows","_links":{"to":{"href":"/api/v3/work_packages/99"}}}]}}`, r), nil
 			}
+		case "/api/v3/work_packages/10/relations":
 			if r.Method == http.MethodPost {
 				return endpointResponse(http.StatusOK, `{"id":13,"type":"follows"}`, r), nil
 			}
@@ -91,7 +92,7 @@ func TestWorkPackageCollaborationEndpoints(t *testing.T) {
 		{method: http.MethodGet, path: "/api/v3/work_packages/10/watchers"},
 		{method: http.MethodPost, path: "/api/v3/work_packages/10/watchers/2"},
 		{method: http.MethodDelete, path: "/api/v3/work_packages/10/watchers/2"},
-		{method: http.MethodGet, path: "/api/v3/work_packages/10/relations"},
+		{method: http.MethodGet, path: "/api/v3/relations", query: "filters=%5B%7B%22involved%22%3A%7B%22operator%22%3A%22%3D%22%2C%22values%22%3A%5B%2210%22%5D%7D%7D%5D"},
 		{method: http.MethodPost, path: "/api/v3/work_packages/10/relations", body: `{"_links":{"to":{"href":"/api/v3/work_packages/99"}},"type":"follows"}`},
 		{method: http.MethodDelete, path: "/api/v3/relations/13"},
 	}
@@ -105,7 +106,7 @@ func TestWorkPackageCollaborationEndpoints(t *testing.T) {
 	}
 }
 
-func TestTimeMembershipsRenderEndpoints(t *testing.T) {
+func TestTimeEntriesAndMembershipsEndpoints(t *testing.T) {
 	type recordedRequest struct {
 		method string
 		path   string
@@ -126,8 +127,6 @@ func TestTimeMembershipsRenderEndpoints(t *testing.T) {
 			return endpointResponse(http.StatusOK, `{"id":1,"spentOn":"2026-03-26"}`, r), nil
 		case "/api/v3/memberships":
 			return endpointResponse(http.StatusOK, `{"_type":"Collection","_embedded":{"elements":[{"id":5}]}}`, r), nil
-		case "/api/v3/render/markdown":
-			return endpointResponse(http.StatusOK, `{"html":"<p><strong>hi</strong></p>"}`, r), nil
 		default:
 			return endpointResponse(http.StatusNotFound, `{"message":"unexpected request"}`, r), nil
 		}
@@ -160,10 +159,6 @@ func TestTimeMembershipsRenderEndpoints(t *testing.T) {
 	if err != nil || projectMemberships["_embedded"] == nil {
 		t.Fatalf("ListMemberships(project) = %#v, %v", projectMemberships, err)
 	}
-	rendered, err := client.RenderMarkdown(ctx, "**hi**")
-	if err != nil || rendered["html"] != "<p><strong>hi</strong></p>" {
-		t.Fatalf("RenderMarkdown() = %#v, %v", rendered, err)
-	}
 
 	want := []recordedRequest{
 		{method: http.MethodGet, path: "/api/v3/time_entries", query: "offset=1&pageSize=50"},
@@ -171,7 +166,6 @@ func TestTimeMembershipsRenderEndpoints(t *testing.T) {
 		{method: http.MethodGet, path: "/api/v3/time_entries/1"},
 		{method: http.MethodGet, path: "/api/v3/memberships", query: "offset=1&pageSize=100"},
 		{method: http.MethodGet, path: "/api/v3/memberships", query: "filters=%5B%7B%22project%22%3A%7B%22operator%22%3A%22%3D%22%2C%22values%22%3A%5B%22demo%22%5D%7D%7D%5D&offset=2&pageSize=25"},
-		{method: http.MethodPost, path: "/api/v3/render/markdown", body: `{"text":"**hi**"}`},
 	}
 	if len(requests) != len(want) {
 		t.Fatalf("requests = %#v, want %d requests", requests, len(want))
@@ -214,9 +208,6 @@ func TestP23EndpointsPropagateAPIError(t *testing.T) {
 		}},
 		{name: "list memberships", call: func(c *Client) (map[string]any, error) {
 			return c.ListMemberships(context.Background(), nil)
-		}},
-		{name: "render markdown", call: func(c *Client) (map[string]any, error) {
-			return c.RenderMarkdown(context.Background(), "text")
 		}},
 	}
 	for _, tt := range calls {

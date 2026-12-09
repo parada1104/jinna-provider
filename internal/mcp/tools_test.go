@@ -48,6 +48,7 @@ func TestReadToolsRequestAndResponseParity(t *testing.T) {
 		path      string
 		pageSize  string
 		offset    string
+		filters   string
 		body      string
 	}
 	tests := []testCase{
@@ -71,11 +72,10 @@ func TestReadToolsRequestAndResponseParity(t *testing.T) {
 		{name: "work_package_revisions", arguments: map[string]any{"work_package_id": 42}, method: http.MethodGet, path: "/api/v3/work_packages/42/revisions"},
 		{name: "revision_get", arguments: map[string]any{"revision_id": 5}, method: http.MethodGet, path: "/api/v3/revisions/5"},
 		{name: "work_package_watchers_list", arguments: map[string]any{"work_package_id": 42}, method: http.MethodGet, path: "/api/v3/work_packages/42/watchers"},
-		{name: "work_package_relations_list", arguments: map[string]any{"work_package_id": 42}, method: http.MethodGet, path: "/api/v3/work_packages/42/relations"},
+		{name: "work_package_relations_list", arguments: map[string]any{"work_package_id": 42}, method: http.MethodGet, path: "/api/v3/relations", filters: `[{"involved":{"operator":"=","values":["42"]}}]`},
 		{name: "time_entries_list", arguments: map[string]any{"filters": []any{map[string]any{"user": map[string]any{"operator": "=", "values": []any{"me"}}}}, "page_size": 8, "offset": 4}, method: http.MethodGet, path: "/api/v3/time_entries", pageSize: "8", offset: "4"},
 		{name: "time_entry_get", arguments: map[string]any{"time_entry_id": 6}, method: http.MethodGet, path: "/api/v3/time_entries/6"},
 		{name: "memberships_list", arguments: map[string]any{"project_id": "demo", "page_size": 17, "offset": 3}, method: http.MethodGet, path: "/api/v3/memberships", pageSize: "17", offset: "3"},
-		{name: "render_markdown", arguments: map[string]any{"text": "**hello**"}, method: http.MethodPost, path: "/api/v3/render/markdown", body: `{"text":"**hello**"}`},
 	}
 
 	for _, test := range tests {
@@ -128,6 +128,9 @@ func TestReadToolsRequestAndResponseParity(t *testing.T) {
 			if test.offset != "" && query.Get("offset") != test.offset {
 				t.Errorf("offset = %q, want %q", query.Get("offset"), test.offset)
 			}
+			if test.filters != "" && query.Get("filters") != test.filters {
+				t.Errorf("filters = %q, want %q", query.Get("filters"), test.filters)
+			}
 			if test.body != "" && string(body) != test.body {
 				t.Errorf("body = %q, want %q", body, test.body)
 			}
@@ -150,7 +153,6 @@ func TestReadToolArgumentValidationAndUnknownTool(t *testing.T) {
 		{name: "work_package_get", args: map[string]any{"url": "https://arbitrary.invalid"}},
 		{name: "work_package_get", args: map[string]any{}},
 		{name: "work_packages_list", args: map[string]any{"project_id": "demo", "filters": map[string]any{"status": "open"}}},
-		{name: "render_markdown", args: map[string]any{"text": "ok", "shell": "echo secret"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -281,7 +283,6 @@ var allToolNames = []string{
 	"queries_list",
 	"query_default",
 	"query_get",
-	"render_markdown",
 	"revision_get",
 	"statuses_list",
 	"time_entries_list",
@@ -325,7 +326,6 @@ var readToolNames = []string{
 	"queries_list",
 	"query_default",
 	"query_get",
-	"render_markdown",
 	"revision_get",
 	"statuses_list",
 	"time_entries_list",

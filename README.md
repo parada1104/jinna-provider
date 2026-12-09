@@ -97,7 +97,6 @@ jinna versions list --project PROJECT
 jinna time list [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna time show ID
 jinna memberships list [--project PROJECT] [--page-size N] [--offset N]
-jinna render markdown --text MARKDOWN
 jinna revisions show ID
 jinna wp list --project PROJECT [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna wp show ID

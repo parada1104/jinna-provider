@@ -36,10 +36,9 @@
     {"pythonMethod":"list_work_package_relations","kind":"endpoint","clientTests":["TestWorkPackageCollaborationEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
     {"pythonMethod":"add_work_package_relation","kind":"endpoint","clientTests":["TestWatcherAndRelationMutationsUseExactPathsAndRelationBody"],"boundaryTests":["TestStdioToolsListAndWriteCallRemainProtocolOnly"]},
     {"pythonMethod":"remove_relation","kind":"endpoint","clientTests":["TestWorkPackageCollaborationEndpoints"],"boundaryTests":["TestStdioToolsListAndWriteCallRemainProtocolOnly"]},
-    {"pythonMethod":"list_time_entries","kind":"endpoint","clientTests":["TestTimeMembershipsRenderEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
-    {"pythonMethod":"get_time_entry","kind":"endpoint","clientTests":["TestTimeMembershipsRenderEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
-    {"pythonMethod":"list_memberships","kind":"endpoint","clientTests":["TestTimeMembershipsRenderEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
-    {"pythonMethod":"render_markdown","kind":"endpoint","clientTests":["TestTimeMembershipsRenderEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
+    {"pythonMethod":"list_time_entries","kind":"endpoint","clientTests":["TestTimeEntriesAndMembershipsEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
+    {"pythonMethod":"get_time_entry","kind":"endpoint","clientTests":["TestTimeEntriesAndMembershipsEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
+    {"pythonMethod":"list_memberships","kind":"endpoint","clientTests":["TestTimeEntriesAndMembershipsEndpoints"],"boundaryTests":["TestReadToolsRequestAndResponseParity"]},
     {"pythonMethod":"get_create_work_package_form","kind":"endpoint","clientTests":["TestGetCreateWorkPackageFormPostsProvidedBody"],"boundaryTests":["TestWorkPackageFormCreateDispatchesNamedMergeJSONOnly"]},
     {"pythonMethod":"create_work_package","kind":"endpoint","clientTests":["TestCreateWorkPackageFormCommitFlowPreservesPayloadAndUsesDynamicCommit","TestCreateWorkPackageTypedErrorsForValidationMissingPayloadAndCommit"],"boundaryTests":["TestWorkPackageCreateDispatchesExactFormAndDynamicCommitSequence"]},
     {"pythonMethod":"update_work_package","kind":"endpoint","clientTests":["TestUpdateWorkPackageFormCommitFlowUsesLockStatusOverlayAndDynamicPatch","TestUpdateWorkPackageFormErrorsAndMissingCommitPayload"],"boundaryTests":["TestWorkPackageUpdateUsesLockVersionAndDryRunSkipsPatch"]}
@@ -55,7 +54,7 @@
     {"pythonTest":"test_available_assignees_workspace_then_project_fallback","goTests":["TestListAvailableAssigneesWorkspace404FallsBackExactlyOnce"]},
     {"pythonTest":"test_queries_and_lookup_endpoints","goTests":["TestQueriesAndLookupEndpoints"]},
     {"pythonTest":"test_work_package_collaboration_endpoints","goTests":["TestWorkPackageCollaborationEndpoints","TestWatcherAndRelationMutationsUseExactPathsAndRelationBody"]},
-    {"pythonTest":"test_time_memberships_render_endpoints","goTests":["TestTimeMembershipsRenderEndpoints"]},
+    {"pythonTest":"test_time_memberships_render_endpoints","goTests":["TestTimeEntriesAndMembershipsEndpoints"]},
     {"pythonTest":"test_work_package_availability_and_revisions_endpoints","goTests":["TestAvailabilityAndRevisionEndpoints"]},
     {"pythonTest":"test_revision_not_found_raises_api_error","goTests":["TestRevisionNotFoundAPIError"]}
   ],

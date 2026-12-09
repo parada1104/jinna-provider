@@ -132,7 +132,6 @@ work_package_relations_list
 time_entries_list
 time_entry_get
 memberships_list
-render_markdown
 ```
 
 Common input names are `project_id`, `work_package_id`, `query_id`, `revision_id`, and `time_entry_id`. Collection tools accept optional `page_size` and `offset`, and list tools that support API filters accept a JSON `filters` array. `memberships_list` accepts an optional `project_id` and generates the OpenProject project equality filter.

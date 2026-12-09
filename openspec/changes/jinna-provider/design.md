@@ -189,7 +189,7 @@ Expose named tools for every supported client operation, using stable snake_case
 - `queries_list`, `query_get`, `query_default`, `priorities_list`, `categories_list`, `versions_list`.
 - `work_packages_list`, `work_package_get`, `work_package_activities`, `work_package_available_projects`, `work_package_relation_candidates`, `work_package_available_watchers`, `work_package_revisions`.
 - `work_package_watchers_list/add/remove`, `work_package_relations_list/add/remove`.
-- `revision_get`, `time_entries_list/get`, `memberships_list`, `render_markdown`.
+- `revision_get`, `time_entries_list/get`, `memberships_list`.
 - `work_package_form_create`, `work_package_create`, `work_package_update`.
 
 Exact tool schema names and MCP SDK types are implementation decisions, but each tool must map to one documented client operation; there is no `request(method,url,body)` tool. Read tools are marked read-only where the protocol supports annotations. Write tools require explicit invocation and retain form validation/dry-run inputs; the server never auto-confirms or retries them.
