@@ -39,7 +39,7 @@ go build -o ./bin/jinna ./cmd/jinna
 ./bin/jinna version
 ```
 
-`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.26.12 with Mise and CI); release artifacts do not require Go, Mise, or a Python runtime.
+`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.26.11 with Mise and CI); release artifacts do not require Go, Mise, or a Python runtime.
 
 ## Configure a connection
 
