@@ -39,7 +39,7 @@ go build -o ./bin/jinna ./cmd/jinna
 ./bin/jinna version
 ```
 
-`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.26.11 with Mise and CI); release artifacts do not require Go, Mise, or a Python runtime.
+`jinna version` reports the release version and, when supplied by a release build, the commit and UTC build date. It does not report credentials or local absolute paths. The maintainer build baseline is Go 1.25 or newer (the repository pins Go 1.26.12 with Mise and CI); release artifacts do not require Go, Mise, or a Python runtime.
 
 ## Configure a connection
 
@@ -87,7 +87,7 @@ jinna health --env-file ./openproject.env --json
 
 With the default `OPENPROJECT_AUTH=basic`, the provider sends the equivalent of `Authorization: Basic <base64("apikey:<token>")>`. The username is literally `apikey`, not the OpenProject login. With `OPENPROJECT_AUTH=bearer`, it sends `Authorization: Bearer <token>`.
 
-The client also sends `Accept: application/hal+json, application/json`, a versioned `jinna-provider` user agent, and `Content-Type: application/json` for requests with JSON bodies. Requests follow normal HTTP redirects and have a 60-second default timeout. There is no automatic retry, including for form commits, watcher/relation mutations, or other writes.
+The client also sends `Accept: application/hal+json, application/json`, a versioned `jinna-provider` user agent, and `Content-Type: application/json` for requests with JSON bodies. HTTP redirects are followed for `GET`/`HEAD` requests only; mutating requests (`POST`, `PATCH`, `DELETE`) are never replayed across redirects. Requests have a 60-second default timeout, and there is no automatic retry, including for form commits, watcher/relation mutations, or other writes.
 
 Never place a token in:
 
@@ -102,25 +102,43 @@ If a token is suspected to be exposed, revoke it in OpenProject and create a rep
 
 The following table maps the public Python `jinna-pm` command grammar to `jinna`. The right column is the direct APIv3 operation. A command returns one requested page; it does not silently follow a HAL `next` link.
 
-| `jinna` command | Python reference role | APIv3 request/behavior |
+| `jinna` command | Python reference / APIv3 role | APIv3 request/behavior |
 |---|---|---|
 | `health`, `whoami` | authenticated-user check | `GET /users/me` |
-| `projects list` | list projects | `GET /projects?pageSize&offset`; defaults `100`, `1` |
+| `projects list` | list projects | `GET /projects?pageSize&offset&filters`; defaults `100`, `1` |
 | `statuses list` | list statuses | `GET /statuses` |
-| `types list --project PROJECT` | project types | `GET /projects/{project}/types` |
-| `users list --project PROJECT` | available assignees | Try `GET /workspaces/{id}/available_assignees`; retry project path only on HTTP 404 |
+| `types list [--project PROJECT]` | global or project types | Global `GET /types` or project `GET /projects/{project}/types` |
+| `users list [--project PROJECT]` | global users or available assignees | Without `--project`: `GET /users?pageSize&offset&filters` (defaults `100`, `1`; requires `manage_user`). With `--project`: try `GET /workspaces/{id}/available_assignees`, retry project path only on HTTP 404 |
 | `queries list [--project PROJECT]` | saved query collection | Global `GET /queries` or project `GET /projects/{project}/queries`; defaults `50`, `1` |
 | `queries show ID` | saved query detail | `GET /queries/{id}` |
 | `queries default [--project PROJECT]` | default saved query | Global `GET /queries/default` or project `/projects/{project}/queries/default` |
 | `priorities list` | priorities | `GET /priorities` |
 | `categories list --project PROJECT` | project categories | `GET /projects/{project}/categories` |
-| `versions list --project PROJECT` | project versions | `GET /projects/{project}/versions` |
+| `versions list [--project PROJECT]` | global or project versions | Global `GET /versions?filters` or project `GET /projects/{project}/versions` |
 | `time list` | time entries | `GET /time_entries?pageSize&offset&filters`; defaults `50`, `1` |
 | `time show ID` | time entry detail | `GET /time_entries/{id}` |
+| `time form-create` | time-entry create form inspection | `POST /time_entries/form` with `{}` or `--merge-json`; never commits |
+| `time form-update ID` | time-entry update form inspection | `POST /time_entries/{id}/form` with `{}` or `--merge-json`; never commits |
+| `time create` | create time entry | Bootstrap `POST /time_entries/form`, validate form, dynamic commit `POST` |
+| `time update ID` | update time entry | Validate `POST /time_entries/{id}/form` (no `lockVersion`), dynamic commit `PATCH` |
+| `time delete ID` | delete time entry | `DELETE /time_entries/{id}`; 204 becomes `{}` |
+| `time activities show ID` | time-entry activity detail | `GET /time_entries/activities/{id}` |
+| `time schema` | time-entry schema | `GET /time_entries/schema` |
 | `memberships list [--project PROJECT]` | memberships | `GET /memberships?pageSize&offset&filters`; defaults `100`, `1`; project filter is generated |
+| `portfolios list` | list portfolios | `GET /portfolios?pageSize&offset&filters`; defaults `100`, `1` |
+| `portfolios show ID` | portfolio detail | `GET /portfolios/{id}` |
+| `programs list` | list programs | `GET /programs?pageSize&offset&filters`; defaults `100`, `1` |
+| `programs show ID` | program detail | `GET /programs/{id}` |
+| `labels list` | list labels | `GET /labels?pageSize&offset&filters`; defaults `100`, `1` |
+| `labels show ID` | label detail | `GET /labels/{id}` |
+| `custom-fields show ID` | custom field detail | `GET /custom_fields/{id}` |
+| `custom-fields items ID` | hierarchical custom field items | `GET /custom_fields/{id}/items` with optional `parent`, `depth`, `filters` |
+| `custom-fields item-show ID` | custom field item detail | `GET /custom_field_items/{id}` |
+| `custom-options show ID` | custom option detail | `GET /custom_options/{id}` |
 | `revisions show ID` | revision detail | `GET /revisions/{id}` |
-| `wp list --project PROJECT` | project work packages | `GET /projects/{project}/work_packages?pageSize&offset&filters`; defaults `50`, `1` |
+| `wp list [--project PROJECT]` | global or project work packages | Global `GET /work_packages?pageSize&offset&filters` or project `GET /projects/{project}/work_packages?pageSize&offset&filters`; defaults `50`, `1` |
 | `wp show ID` | work package detail | `GET /work_packages/{id}` |
+| `wp comment ID --comment TEXT [--notify true\|false]` | post work-package comment | `POST /work_packages/{id}/activities` with `{"comment":{"raw":...}}` and optional `notify` query parameter |
 | `wp activities ID` | activities | `GET /work_packages/{id}/activities?pageSize&offset`; defaults `30`, `1` |
 | `wp available-projects ID` | available projects | `GET /work_packages/{id}/available_projects?pageSize&offset`; defaults `50`, `1` |
 | `wp relation-candidates ID` | relation candidates | `GET /work_packages/{id}/available_relation_candidates?pageSize&offset`; defaults `50`, `1` |
@@ -130,9 +148,12 @@ The following table maps the public Python `jinna-pm` command grammar to `jinna`
 | `wp watchers add ID --user USER_ID` | add watcher | `POST /work_packages/{id}/watchers/{user}` |
 | `wp watchers remove ID --user USER_ID` | remove watcher | `DELETE /work_packages/{id}/watchers/{user}`; 204 becomes `{}` |
 | `wp relations list ID` | relations involving the work package (as `from` or `to`) | `GET /relations?filters=[{"involved":{"operator":"=","values":["{id}"]}}]`; OpenProject v18 answers the old `GET /work_packages/{id}/relations` with a 308 to this query; page size is the server default |
-| `wp relations add ID --to WP_ID --type TYPE` | add relation | `POST /work_packages/{id}/relations` with relation type and `_links.to.href` |
+| `wp relations show ID` | relation detail | `GET /relations/{id}` |
+| `wp relations add ID --to WP_ID --type TYPE [--description TEXT] [--lag N]` | add relation | `POST /work_packages/{id}/relations` with relation `type`, `_links.to.href`, and optional `description`, `lag` |
+| `wp relations update ID [--type TYPE] [--description TEXT] [--lag N]` | update relation | `PATCH /relations/{id}` with any of `type`, `description`, `lag` |
 | `wp relations remove --relation RELATION_ID` | remove relation | `DELETE /relations/{id}`; 204 becomes `{}` |
-| `wp form-dump-create --project PROJECT` | create-form inspection | `POST /projects/{project}/work_packages/form` with `{}` or the supplied object; never commits |
+| `wp form-dump-create --project PROJECT` | create-form inspection | `POST /projects/{project}/work_packages/form` with `{}` or `--merge-json`; never commits |
+| `wp form-update ID` | update-form inspection | Auto-fetch `lockVersion` via `GET /work_packages/{id}` when omitted/null, then `POST /work_packages/{id}/form`; never commits |
 | `wp create --project PROJECT --type-id TYPE_ID --subject SUBJECT` | create work package | Bootstrap form, validate form, dynamic commit `POST` |
 | `wp update ID` | update work package | Get `lockVersion`, validate form, dynamic commit `PATCH` |
 
@@ -142,8 +163,8 @@ Use `jinna --help` or `jinna <group> --help` for a short usage line. The full se
 - `--env-file PATH`: explicit dotenv override;
 - `--help`/`-h`: usage without an API request;
 - `--page-size N`, `--offset N`: collection page controls where supported;
-- `--filters JSON_ARRAY`: a JSON array for `wp list` and `time list`;
-- `--merge-json OBJECT_OR_@PATH`, `--dry-run`: form-backed work-package commands.
+- `--filters JSON_ARRAY`: a JSON array for `projects list`, `users list` (global), `versions list` (global), `time list`, `wp list`, `portfolios list`, `programs list`, `labels list`, and `custom-fields items`;
+- `--merge-json OBJECT_OR_@PATH`, `--dry-run`: form-backed work-package and time-entry commands.
 
 ## Filters and pagination
 
@@ -238,6 +259,20 @@ The sequence is:
 6. Without `--dry-run`, resolve `_links.commit.href` and PATCH its embedded payload.
 
 `--status-href` is chosen over `--status-id` while building the initial update body. The JSON overlay is applied after flags and therefore wins when it supplies the same field or relation. A missing lock version, validation error, payload, or commit link stops the operation.
+
+### Time entry create and update
+
+Time entries use the same hypermedia form workflow as work packages, except that `TimeEntry` has no `lockVersion` in OpenProject APIv3:
+
+```bash
+jinna time form-create --json
+jinna time create --hours PT1H30M --spent-on 2026-04-01 --work-package 42 --activity 1 --dry-run --json
+jinna time update 12 --hours PT2H --comment "Updated entry" --json
+```
+
+- `time form-create` and `time form-update ID` post `{}` (or `--merge-json`) to `/time_entries/form` or `/time_entries/{id}/form` and never commit.
+- `time create` bootstraps `POST /time_entries/form`, merges flags (`--hours`, `--spent-on`, `--project`, `--work-package`, `--activity`, `--comment`) and `--merge-json`, validates on the form endpoint, and follows `_links.commit.href` with `POST` unless `--dry-run` is set.
+- `time update ID` posts requested fields and `--merge-json` to `POST /time_entries/{id}/form` and follows `_links.commit.href` with `PATCH` unless `--dry-run` is set.
 
 ### Overlay rules
 

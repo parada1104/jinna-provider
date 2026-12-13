@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -86,10 +87,18 @@ func NewClient(cfg config.Config, options ...ClientOption) (*Client, error) {
 		httpClient.Timeout = settings.timeout
 	}
 	if httpClient.CheckRedirect == nil {
-		// The net/http default follows redirects. Keep this explicit in the
-		// construction path so a future custom client cannot disable it by
-		// accident without an option-level decision.
-		httpClient.CheckRedirect = nil
+		// Follow redirects (up to 10 hops) only for GET and HEAD requests.
+		// Mutating requests (POST, PATCH, DELETE, PUT, etc.) must never be
+		// replayed across a 307/308 redirect and instead surface as *APIError.
+		httpClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) == 0 || (via[0].Method != http.MethodGet && via[0].Method != http.MethodHead) {
+				return http.ErrUseLastResponse
+			}
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			return nil
+		}
 	}
 	return &Client{cfg: cfg, httpClient: &httpClient, token: cfg.APIToken, userAgent: settings.userAgent}, nil
 }

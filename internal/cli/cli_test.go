@@ -76,7 +76,7 @@ func TestParseCommandGroupsAndRequiredArguments(t *testing.T) {
 		args []string
 	}{
 		{name: "missing group", args: nil},
-		{name: "missing project", args: []string{"types", "list"}},
+		{name: "missing project", args: []string{"categories", "list"}},
 		{name: "missing id", args: []string{"wp", "show"}},
 		{name: "bad id", args: []string{"queries", "show", "not-a-number"}},
 		{name: "retired markdown renderer", args: []string{"render", "markdown", "--text", "**hello**"}},

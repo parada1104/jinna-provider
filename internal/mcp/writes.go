@@ -44,10 +44,66 @@ type workPackageRelationCreateInput struct {
 	WorkPackageID   identifier `json:"work_package_id" jsonschema:"source work package identifier"`
 	ToWorkPackageID identifier `json:"to_work_package_id" jsonschema:"target work package identifier"`
 	RelationType    string     `json:"relation_type" jsonschema:"OpenProject relation type"`
+	Description     *string    `json:"description,omitempty" jsonschema:"optional relation description"`
+	Lag             *int       `json:"lag,omitempty" jsonschema:"optional relation lag in days"`
+}
+
+type workPackageRelationUpdateInput struct {
+	RelationID   identifier `json:"relation_id" jsonschema:"relation identifier"`
+	RelationType *string    `json:"relation_type,omitempty" jsonschema:"optional OpenProject relation type"`
+	Description  *string    `json:"description,omitempty" jsonschema:"optional relation description"`
+	Lag          *int       `json:"lag,omitempty" jsonschema:"optional relation lag in days"`
 }
 
 type workPackageRelationRemoveInput struct {
 	RelationID identifier `json:"relation_id" jsonschema:"relation identifier"`
+}
+
+type workPackageCommentCreateInput struct {
+	WorkPackageID identifier `json:"work_package_id" jsonschema:"work package identifier"`
+	Comment       string     `json:"comment" jsonschema:"comment text"`
+	Notify        *bool      `json:"notify,omitempty" jsonschema:"optional notification flag"`
+}
+
+type workPackageFormUpdateInput struct {
+	WorkPackageID identifier     `json:"work_package_id" jsonschema:"work package identifier"`
+	MergeJSON     map[string]any `json:"merge_json,omitempty" jsonschema:"optional form payload overlay"`
+}
+
+type timeEntryFormCreateInput struct {
+	MergeJSON map[string]any `json:"merge_json,omitempty" jsonschema:"optional form payload overlay"`
+}
+
+type timeEntryFormUpdateInput struct {
+	TimeEntryID identifier     `json:"time_entry_id" jsonschema:"time entry identifier"`
+	MergeJSON   map[string]any `json:"merge_json,omitempty" jsonschema:"optional form payload overlay"`
+}
+
+type timeEntryCreateInput struct {
+	Hours         *string        `json:"hours,omitempty" jsonschema:"optional ISO 8601 duration"`
+	SpentOn       *string        `json:"spent_on,omitempty" jsonschema:"optional ISO 8601 date"`
+	ProjectID     *identifier    `json:"project_id,omitempty" jsonschema:"optional project identifier"`
+	WorkPackageID *identifier    `json:"work_package_id,omitempty" jsonschema:"optional work package identifier"`
+	ActivityID    *identifier    `json:"activity_id,omitempty" jsonschema:"optional activity identifier"`
+	Comment       *string        `json:"comment,omitempty" jsonschema:"optional comment text"`
+	MergeJSON     map[string]any `json:"merge_json,omitempty" jsonschema:"optional payload overlay"`
+	DryRun        bool           `json:"dry_run,omitempty" jsonschema:"validate the form without committing"`
+}
+
+type timeEntryUpdateInput struct {
+	TimeEntryID   identifier     `json:"time_entry_id" jsonschema:"time entry identifier"`
+	Hours         *string        `json:"hours,omitempty" jsonschema:"optional ISO 8601 duration"`
+	SpentOn       *string        `json:"spent_on,omitempty" jsonschema:"optional ISO 8601 date"`
+	ProjectID     *identifier    `json:"project_id,omitempty" jsonschema:"optional project identifier"`
+	WorkPackageID *identifier    `json:"work_package_id,omitempty" jsonschema:"optional work package identifier"`
+	ActivityID    *identifier    `json:"activity_id,omitempty" jsonschema:"optional activity identifier"`
+	Comment       *string        `json:"comment,omitempty" jsonschema:"optional comment text"`
+	MergeJSON     map[string]any `json:"merge_json,omitempty" jsonschema:"optional payload overlay"`
+	DryRun        bool           `json:"dry_run,omitempty" jsonschema:"validate the form without committing"`
+}
+
+type timeEntryDeleteInput struct {
+	TimeEntryID identifier `json:"time_entry_id" jsonschema:"time entry identifier"`
 }
 
 func writeTool(name, description string, inputSchema any, destructive bool) *sdk.Tool {
@@ -102,6 +158,54 @@ func registerWriteTools(server *Server) {
 		inputSchema[workPackageRelationRemoveInput]("relation_id"),
 		true,
 	), server.workPackageRelationsRemove)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"work_package_relations_update",
+		"Update a work package relation's type, description, and/or lag.",
+		inputSchema[workPackageRelationUpdateInput]("relation_id"),
+		true,
+	), server.workPackageRelationsUpdate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"work_package_comment_create",
+		"Post a comment activity on a work package.",
+		inputSchema[workPackageCommentCreateInput]("work_package_id"),
+		false,
+	), server.workPackageCommentCreate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"work_package_form_update",
+		"Validate a work package update form and return its raw HAL response without committing.",
+		inputSchema[workPackageFormUpdateInput]("work_package_id"),
+		false,
+	), server.workPackageFormUpdate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"time_entry_form_create",
+		"Validate a time entry create form and return its raw HAL response without committing.",
+		inputSchema[timeEntryFormCreateInput](),
+		false,
+	), server.timeEntryFormCreate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"time_entry_form_update",
+		"Validate a time entry update form and return its raw HAL response without committing.",
+		inputSchema[timeEntryFormUpdateInput]("time_entry_id"),
+		false,
+	), server.timeEntryFormUpdate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"time_entry_create",
+		"Create a time entry through the server-side form and dynamic commit link; dry_run returns the validated form.",
+		inputSchema[timeEntryCreateInput]("project_id", "work_package_id", "activity_id"),
+		true,
+	), server.timeEntryCreate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"time_entry_update",
+		"Update a time entry through the server-side form and dynamic commit link; dry_run skips the commit.",
+		inputSchema[timeEntryUpdateInput]("time_entry_id", "project_id", "work_package_id", "activity_id"),
+		true,
+	), server.timeEntryUpdate)
+	sdk.AddTool(server.sdkServer, writeTool(
+		"time_entry_delete",
+		"Delete a time entry by identifier.",
+		inputSchema[timeEntryDeleteInput]("time_entry_id"),
+		true,
+	), server.timeEntryDelete)
 }
 
 func (s *Server) workPackageFormCreate(ctx context.Context, _ *sdk.CallToolRequest, input workPackageFormCreateInput) (*sdk.CallToolResult, map[string]any, error) {
@@ -209,7 +313,15 @@ func (s *Server) workPackageRelationsAdd(ctx context.Context, _ *sdk.CallToolReq
 	if strings.TrimSpace(input.RelationType) == "" {
 		return writeToolError(errors.New("relation_type must not be empty"))
 	}
-	output, err := client.AddWorkPackageRelation(ctx, workPackageID, toWorkPackageID, input.RelationType)
+	var output map[string]any
+	if input.Description == nil && input.Lag == nil {
+		output, err = client.AddWorkPackageRelation(ctx, workPackageID, toWorkPackageID, input.RelationType)
+	} else {
+		output, err = client.AddWorkPackageRelation(ctx, workPackageID, toWorkPackageID, input.RelationType, openproject.RelationOptions{
+			Description: input.Description,
+			Lag:         input.Lag,
+		})
+	}
 	return writeToolResponse(output, err)
 }
 
@@ -223,6 +335,182 @@ func (s *Server) workPackageRelationsRemove(ctx context.Context, _ *sdk.CallTool
 		return writeToolError(err)
 	}
 	output, err := client.RemoveRelation(ctx, relationID)
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) workPackageRelationsUpdate(ctx context.Context, _ *sdk.CallToolRequest, input workPackageRelationUpdateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	relationID, err := input.RelationID.value("relation_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	if input.RelationType == nil && input.Description == nil && input.Lag == nil {
+		return writeToolError(errors.New("relation update requires at least one update field"))
+	}
+	if input.RelationType != nil && strings.TrimSpace(*input.RelationType) == "" {
+		return writeToolError(errors.New("relation_type must not be empty"))
+	}
+	output, err := client.UpdateRelation(ctx, relationID, input.RelationType, input.Description, input.Lag)
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) workPackageCommentCreate(ctx context.Context, _ *sdk.CallToolRequest, input workPackageCommentCreateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	workPackageID, err := input.WorkPackageID.value("work_package_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	if strings.TrimSpace(input.Comment) == "" {
+		return writeToolError(errors.New("comment must not be empty"))
+	}
+	output, err := client.CommentWorkPackage(ctx, workPackageID, input.Comment, input.Notify)
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) workPackageFormUpdate(ctx context.Context, _ *sdk.CallToolRequest, input workPackageFormUpdateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	workPackageID, err := input.WorkPackageID.value("work_package_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	var output map[string]any
+	if input.MergeJSON == nil {
+		output, err = client.GetUpdateWorkPackageForm(ctx, workPackageID)
+	} else {
+		output, err = client.GetUpdateWorkPackageForm(ctx, workPackageID, input.MergeJSON)
+	}
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) timeEntryFormCreate(ctx context.Context, _ *sdk.CallToolRequest, input timeEntryFormCreateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	var output map[string]any
+	if input.MergeJSON == nil {
+		output, err = client.GetCreateTimeEntryForm(ctx)
+	} else {
+		output, err = client.GetCreateTimeEntryForm(ctx, input.MergeJSON)
+	}
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) timeEntryFormUpdate(ctx context.Context, _ *sdk.CallToolRequest, input timeEntryFormUpdateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	timeEntryID, err := input.TimeEntryID.value("time_entry_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	var output map[string]any
+	if input.MergeJSON == nil {
+		output, err = client.GetUpdateTimeEntryForm(ctx, timeEntryID)
+	} else {
+		output, err = client.GetUpdateTimeEntryForm(ctx, timeEntryID, input.MergeJSON)
+	}
+	return writeToolResponse(output, err)
+}
+
+func optionalIdentifierValue(id *identifier, name string) (any, error) {
+	if id == nil {
+		return nil, nil
+	}
+	return id.value(name)
+}
+
+func (s *Server) timeEntryCreate(ctx context.Context, _ *sdk.CallToolRequest, input timeEntryCreateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	if input.Hours != nil && strings.TrimSpace(*input.Hours) == "" {
+		return writeToolError(errors.New("hours must not be empty"))
+	}
+	if input.SpentOn != nil && strings.TrimSpace(*input.SpentOn) == "" {
+		return writeToolError(errors.New("spent_on must not be empty"))
+	}
+	var hours, spentOn string
+	if input.Hours != nil {
+		hours = *input.Hours
+	}
+	if input.SpentOn != nil {
+		spentOn = *input.SpentOn
+	}
+	if hours == "" && input.MergeJSON == nil {
+		return writeToolError(errors.New("time entry create requires hours or merge_json"))
+	}
+	projectID, err := optionalIdentifierValue(input.ProjectID, "project_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	workPackageID, err := optionalIdentifierValue(input.WorkPackageID, "work_package_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	activityID, err := optionalIdentifierValue(input.ActivityID, "activity_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	output, err := client.CreateTimeEntry(ctx, hours, spentOn, projectID, workPackageID, activityID, input.Comment, input.MergeJSON, input.DryRun)
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) timeEntryUpdate(ctx context.Context, _ *sdk.CallToolRequest, input timeEntryUpdateInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	timeEntryID, err := input.TimeEntryID.value("time_entry_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	if input.Hours == nil && input.SpentOn == nil && input.ProjectID == nil && input.WorkPackageID == nil && input.ActivityID == nil && input.Comment == nil && input.MergeJSON == nil {
+		return writeToolError(errors.New("time entry update requires at least one update field"))
+	}
+	if input.Hours != nil && strings.TrimSpace(*input.Hours) == "" {
+		return writeToolError(errors.New("hours must not be empty"))
+	}
+	if input.SpentOn != nil && strings.TrimSpace(*input.SpentOn) == "" {
+		return writeToolError(errors.New("spent_on must not be empty"))
+	}
+	projectID, err := optionalIdentifierValue(input.ProjectID, "project_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	workPackageID, err := optionalIdentifierValue(input.WorkPackageID, "work_package_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	activityID, err := optionalIdentifierValue(input.ActivityID, "activity_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	output, err := client.UpdateTimeEntry(ctx, timeEntryID, input.Hours, input.SpentOn, projectID, workPackageID, activityID, input.Comment, input.MergeJSON, input.DryRun)
+	return writeToolResponse(output, err)
+}
+
+func (s *Server) timeEntryDelete(ctx context.Context, _ *sdk.CallToolRequest, input timeEntryDeleteInput) (*sdk.CallToolResult, map[string]any, error) {
+	client, err := s.toolClient()
+	if err != nil {
+		return writeToolError(err)
+	}
+	timeEntryID, err := input.TimeEntryID.value("time_entry_id")
+	if err != nil {
+		return writeToolError(err)
+	}
+	output, err := client.DeleteTimeEntry(ctx, timeEntryID)
 	return writeToolResponse(output, err)
 }
 
