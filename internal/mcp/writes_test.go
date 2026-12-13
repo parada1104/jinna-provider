@@ -37,9 +37,17 @@ func TestWriteToolSchemasAreExplicitAndNonReadOnly(t *testing.T) {
 			"work_package_id", "user_id",
 		},
 		"work_package_relations_add": {
-			"work_package_id", "to_work_package_id", "relation_type",
+			"work_package_id", "to_work_package_id", "relation_type", "description", "lag",
 		},
 		"work_package_relations_remove": {"relation_id"},
+		"work_package_relations_update": {"relation_id", "relation_type", "description", "lag"},
+		"work_package_comment_create":   {"work_package_id", "comment", "notify"},
+		"work_package_form_update":      {"work_package_id", "merge_json"},
+		"time_entry_form_create":        {"merge_json"},
+		"time_entry_form_update":        {"time_entry_id", "merge_json"},
+		"time_entry_create":             {"hours", "spent_on", "project_id", "work_package_id", "activity_id", "comment", "merge_json", "dry_run"},
+		"time_entry_update":             {"time_entry_id", "hours", "spent_on", "project_id", "work_package_id", "activity_id", "comment", "merge_json", "dry_run"},
+		"time_entry_delete":             {"time_entry_id"},
 	}
 	for _, tool := range tools.Tools {
 		properties, ok := want[tool.Name]
@@ -378,6 +386,14 @@ func TestWriteUnknownFieldsAreRejectedBeforeHTTP(t *testing.T) {
 		"work_package_watchers_remove",
 		"work_package_relations_add",
 		"work_package_relations_remove",
+		"work_package_relations_update",
+		"work_package_comment_create",
+		"work_package_form_update",
+		"time_entry_form_create",
+		"time_entry_form_update",
+		"time_entry_create",
+		"time_entry_update",
+		"time_entry_delete",
 	} {
 		_, err := session.CallTool(context.Background(), &sdk.CallToolParams{
 			Name:      name,
