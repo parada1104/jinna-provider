@@ -37,35 +37,54 @@ type Command struct {
 	JSON    bool
 	Help    bool
 
-	Project  string
-	ID       int
-	User     int
-	To       int
-	Relation int
-	Type     string
+	Project    string
+	ResourceID string
+	ID         int
+	User       int
+	To         int
+	Relation   int
+	Type       string
 
 	PageSize int
 	Offset   int
 	Filters  []any
 
-	TypeID      int
-	Subject     *string
-	Description *string
-	StatusID    *int
-	StatusHref  *string
-	MergeJSON   map[string]any
-	DryRun      bool
+	TypeID        int
+	Subject       *string
+	Description   *string
+	StatusID      *int
+	StatusHref    *string
+	Comment       *string
+	Notify        *bool
+	Hours         *string
+	SpentOn       *string
+	WorkPackageID *int
+	ActivityID    *int
+	Lag           *int
+	Parent        *int
+	Depth         *int
+	MergeJSON     map[string]any
+	DryRun        bool
 
-	projectSet     bool
-	typeIDSet      bool
-	subjectSet     bool
-	descriptionSet bool
-	statusIDSet    bool
-	statusHrefSet  bool
-	userSet        bool
-	toSet          bool
-	typeSet        bool
-	relationSet    bool
+	projectSet       bool
+	typeIDSet        bool
+	subjectSet       bool
+	descriptionSet   bool
+	statusIDSet      bool
+	statusHrefSet    bool
+	commentSet       bool
+	hoursSet         bool
+	spentOnSet       bool
+	workPackageIDSet bool
+	activityIDSet    bool
+	lagSet           bool
+	userSet          bool
+	toSet            bool
+	typeSet          bool
+	relationSet      bool
+	pageSizeSet      bool
+	offsetSet        bool
+	filtersSet       bool
 }
 
 // Parse validates the command grammar without loading configuration or making
@@ -85,9 +104,9 @@ func Parse(args []string) (Command, error) {
 	case "statuses":
 		return parseSimpleGroup("statuses", "list", rest)
 	case "types":
-		return parseProjectList("types list", rest)
+		return parseTypes(rest)
 	case "users":
-		return parseProjectList("users list", rest)
+		return parseUsers(rest)
 	case "queries":
 		return parseQueries(rest)
 	case "priorities":
@@ -95,11 +114,21 @@ func Parse(args []string) (Command, error) {
 	case "categories":
 		return parseProjectList("categories list", rest)
 	case "versions":
-		return parseProjectList("versions list", rest)
+		return parseVersions(rest)
 	case "time":
 		return parseTime(rest)
 	case "memberships":
 		return parseMemberships(rest)
+	case "portfolios":
+		return parseCatalog("portfolios", rest)
+	case "programs":
+		return parseCatalog("programs", rest)
+	case "labels":
+		return parseLabels(rest)
+	case "custom-fields":
+		return parseCustomFields(rest)
+	case "custom-options":
+		return parseCustomOptions(rest)
 	case "revisions":
 		if len(rest) == 0 || rest[0] != "show" {
 			return Command{}, usage("revisions requires subcommand %q", "show")
@@ -185,6 +214,7 @@ func addPaginationOptions(options map[string]option, command *Command, pageSize,
 			return fmt.Errorf("--page-size must be an integer")
 		}
 		command.PageSize = parsed
+		command.pageSizeSet = true
 		return nil
 	}}
 	options["offset"] = option{value: true, set: func(value string) error {
@@ -193,12 +223,16 @@ func addPaginationOptions(options map[string]option, command *Command, pageSize,
 			return fmt.Errorf("--offset must be an integer")
 		}
 		command.Offset = parsed
+		command.offsetSet = true
 		return nil
 	}}
 }
 
 func addProjectOption(options map[string]option, command *Command) {
 	options["project"] = option{value: true, set: func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return errors.New("--project must not be empty")
+		}
 		command.Project, command.projectSet = value, true
 		return nil
 	}}
@@ -211,6 +245,7 @@ func addFiltersOption(options map[string]option, command *Command) {
 			return err
 		}
 		command.Filters = filters
+		command.filtersSet = true
 		return nil
 	}}
 }
@@ -265,8 +300,57 @@ func parseProjects(args []string) (Command, error) {
 	}
 	return parseLeaf("projects list", args[1:], func(options map[string]option, command *Command) {
 		addPaginationOptions(options, command, 100, 1)
+		addFiltersOption(options, command)
 	}, func(command Command, positional []string) (Command, error) {
 		return command, requireNoPositionals(positional)
+	})
+}
+
+func parseTypes(args []string) (Command, error) {
+	if len(args) == 0 || args[0] != "list" {
+		return Command{}, usage("types requires subcommand %q", "list")
+	}
+	return parseLeaf("types list", args[1:], func(options map[string]option, command *Command) {
+		addProjectOption(options, command)
+	}, func(command Command, positional []string) (Command, error) {
+		return command, requireNoPositionals(positional)
+	})
+}
+
+func parseUsers(args []string) (Command, error) {
+	if len(args) == 0 || args[0] != "list" {
+		return Command{}, usage("users requires subcommand %q", "list")
+	}
+	return parseLeaf("users list", args[1:], func(options map[string]option, command *Command) {
+		addProjectOption(options, command)
+		addPaginationOptions(options, command, 100, 1)
+		addFiltersOption(options, command)
+	}, func(command Command, positional []string) (Command, error) {
+		if err := requireNoPositionals(positional); err != nil {
+			return command, err
+		}
+		if command.projectSet && command.Project != "" && (command.filtersSet || command.pageSizeSet || command.offsetSet) {
+			return command, errors.New("--filters, --page-size, and --offset are only supported for global users list without --project")
+		}
+		return command, nil
+	})
+}
+
+func parseVersions(args []string) (Command, error) {
+	if len(args) == 0 || args[0] != "list" {
+		return Command{}, usage("versions requires subcommand %q", "list")
+	}
+	return parseLeaf("versions list", args[1:], func(options map[string]option, command *Command) {
+		addProjectOption(options, command)
+		addFiltersOption(options, command)
+	}, func(command Command, positional []string) (Command, error) {
+		if err := requireNoPositionals(positional); err != nil {
+			return command, err
+		}
+		if command.projectSet && command.Project != "" && command.filtersSet {
+			return command, errors.New("--filters is only supported for global versions list without --project")
+		}
+		return command, nil
 	})
 }
 
@@ -329,7 +413,7 @@ func parseIDCommand(name, leaf string, args []string) (Command, error) {
 
 func parseTime(args []string) (Command, error) {
 	if len(args) == 0 {
-		return Command{}, usage("time requires subcommand list or show")
+		return Command{}, usage("time requires a subcommand")
 	}
 	switch args[0] {
 	case "list":
@@ -341,9 +425,204 @@ func parseTime(args []string) (Command, error) {
 		})
 	case "show":
 		return parseIDCommand("time show", "show", args[1:])
+	case "form-create":
+		return parseLeaf("time form-create", args[1:], func(options map[string]option, command *Command) {
+			addMergeOptions(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			return command, requireNoPositionals(positional)
+		})
+	case "form-update":
+		return parseLeaf("time form-update", args[1:], func(options map[string]option, command *Command) {
+			addMergeOptions(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			if len(positional) != 1 {
+				return command, errors.New("form-update requires one numeric ID")
+			}
+			id, err := strconv.Atoi(positional[0])
+			if err != nil {
+				return command, errors.New("ID must be an integer")
+			}
+			command.ID = id
+			return command, nil
+		})
+	case "create":
+		return parseLeaf("time create", args[1:], func(options map[string]option, command *Command) {
+			addTimeEntryOptions(options, command)
+			addMergeOptions(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			if err := requireNoPositionals(positional); err != nil {
+				return command, err
+			}
+			if (command.Hours == nil || strings.TrimSpace(*command.Hours) == "") && command.MergeJSON == nil {
+				return command, errors.New("--hours or --merge-json is required")
+			}
+			return command, nil
+		})
+	case "update":
+		return parseLeaf("time update", args[1:], func(options map[string]option, command *Command) {
+			addTimeEntryOptions(options, command)
+			addMergeOptions(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			if len(positional) != 1 {
+				return command, errors.New("update requires one numeric ID")
+			}
+			id, err := strconv.Atoi(positional[0])
+			if err != nil {
+				return command, errors.New("ID must be an integer")
+			}
+			command.ID = id
+			if !command.hoursSet && !command.spentOnSet && !command.projectSet && !command.workPackageIDSet && !command.activityIDSet && !command.commentSet && command.MergeJSON == nil {
+				return command, errors.New("provide at least one update option")
+			}
+			return command, nil
+		})
+	case "delete":
+		return parseIDCommand("time delete", "delete", args[1:])
+	case "activities":
+		if len(args) < 2 || args[1] != "show" {
+			return Command{}, usage("time activities requires subcommand %q", "show")
+		}
+		return parseIDCommand("time activities show", "show", args[2:])
+	case "schema":
+		return parseLeaf("time schema", args[1:], nil, func(command Command, positional []string) (Command, error) {
+			return command, requireNoPositionals(positional)
+		})
 	default:
 		return Command{}, usage("unknown time subcommand %q", args[0])
 	}
+}
+
+func addTimeEntryOptions(options map[string]option, command *Command) {
+	addProjectOption(options, command)
+	options["hours"] = option{value: true, set: func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return errors.New("--hours must not be empty")
+		}
+		command.Hours, command.hoursSet = &value, true
+		return nil
+	}}
+	options["spent-on"] = option{value: true, set: func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return errors.New("--spent-on must not be empty")
+		}
+		command.SpentOn, command.spentOnSet = &value, true
+		return nil
+	}}
+	options["work-package"] = option{value: true, set: func(value string) error {
+		parsed, err := strconv.Atoi(value)
+		if err != nil {
+			return errors.New("--work-package must be an integer")
+		}
+		command.WorkPackageID, command.workPackageIDSet = &parsed, true
+		return nil
+	}}
+	options["activity"] = option{value: true, set: func(value string) error {
+		parsed, err := strconv.Atoi(value)
+		if err != nil {
+			return errors.New("--activity must be an integer")
+		}
+		command.ActivityID, command.activityIDSet = &parsed, true
+		return nil
+	}}
+	options["comment"] = option{value: true, set: func(value string) error {
+		command.Comment, command.commentSet = &value, true
+		return nil
+	}}
+}
+
+func parseCatalog(group string, args []string) (Command, error) {
+	if len(args) == 0 {
+		return Command{}, usage("%s requires subcommand list or show", group)
+	}
+	switch args[0] {
+	case "list":
+		return parseLeaf(group+" list", args[1:], func(options map[string]option, command *Command) {
+			addPaginationOptions(options, command, 100, 1)
+			addFiltersOption(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			return command, requireNoPositionals(positional)
+		})
+	case "show":
+		return parseLeaf(group+" show", args[1:], nil, func(command Command, positional []string) (Command, error) {
+			if len(positional) != 1 || strings.TrimSpace(positional[0]) == "" {
+				return command, errors.New("show requires one ID")
+			}
+			command.ResourceID = positional[0]
+			return command, nil
+		})
+	default:
+		return Command{}, usage("unknown %s subcommand %q", group, args[0])
+	}
+}
+
+func parseLabels(args []string) (Command, error) {
+	if len(args) == 0 {
+		return Command{}, usage("labels requires subcommand list or show")
+	}
+	switch args[0] {
+	case "list":
+		return parseLeaf("labels list", args[1:], func(options map[string]option, command *Command) {
+			addPaginationOptions(options, command, 100, 1)
+			addFiltersOption(options, command)
+		}, func(command Command, positional []string) (Command, error) {
+			return command, requireNoPositionals(positional)
+		})
+	case "show":
+		return parseIDCommand("labels show", "show", args[1:])
+	default:
+		return Command{}, usage("unknown labels subcommand %q", args[0])
+	}
+}
+
+func parseCustomFields(args []string) (Command, error) {
+	if len(args) == 0 {
+		return Command{}, usage("custom-fields requires subcommand show, items, or item-show")
+	}
+	switch args[0] {
+	case "show":
+		return parseIDCommand("custom-fields show", "show", args[1:])
+	case "items":
+		return parseLeaf("custom-fields items", args[1:], func(options map[string]option, command *Command) {
+			addFiltersOption(options, command)
+			options["parent"] = option{value: true, set: func(value string) error {
+				parsed, err := strconv.Atoi(value)
+				if err != nil {
+					return errors.New("--parent must be an integer")
+				}
+				command.Parent = &parsed
+				return nil
+			}}
+			options["depth"] = option{value: true, set: func(value string) error {
+				parsed, err := strconv.Atoi(value)
+				if err != nil {
+					return errors.New("--depth must be an integer")
+				}
+				command.Depth = &parsed
+				return nil
+			}}
+		}, func(command Command, positional []string) (Command, error) {
+			if len(positional) != 1 {
+				return command, errors.New("items requires one numeric ID")
+			}
+			id, err := strconv.Atoi(positional[0])
+			if err != nil {
+				return command, errors.New("ID must be an integer")
+			}
+			command.ID = id
+			return command, nil
+		})
+	case "item-show":
+		return parseIDCommand("custom-fields item-show", "item-show", args[1:])
+	default:
+		return Command{}, usage("unknown custom-fields subcommand %q", args[0])
+	}
+}
+
+func parseCustomOptions(args []string) (Command, error) {
+	if len(args) == 0 || args[0] != "show" {
+		return Command{}, usage("custom-options requires subcommand %q", "show")
+	}
+	return parseIDCommand("custom-options show", "show", args[1:])
 }
 
 func parseMemberships(args []string) (Command, error) {
@@ -369,16 +648,12 @@ func parseWorkPackage(args []string) (Command, error) {
 			addPaginationOptions(options, command, 50, 1)
 			addFiltersOption(options, command)
 		}, func(command Command, positional []string) (Command, error) {
-			if err := requireNoPositionals(positional); err != nil {
-				return command, err
-			}
-			if !command.projectSet || command.Project == "" {
-				return command, errors.New("--project is required")
-			}
-			return command, nil
+			return command, requireNoPositionals(positional)
 		})
 	case "show":
 		return parseIDCommand("wp show", "show", args[1:])
+	case "comment":
+		return parseWPComment(args[1:])
 	case "activities", "available-projects", "relation-candidates", "available-watchers", "revisions":
 		return parseWPCollection(args[0], args[1:])
 	case "watchers":
@@ -387,6 +662,8 @@ func parseWorkPackage(args []string) (Command, error) {
 		return parseRelations(args[1:])
 	case "form-dump-create":
 		return parseFormDump(args[1:])
+	case "form-update":
+		return parseWPFormUpdate(args[1:])
 	case "create":
 		return parseCreate(args[1:])
 	case "update":
@@ -455,12 +732,14 @@ func parseWatchers(args []string) (Command, error) {
 
 func parseRelations(args []string) (Command, error) {
 	if len(args) == 0 {
-		return Command{}, usage("wp relations requires list, add, or remove")
+		return Command{}, usage("wp relations requires list, show, add, update, or remove")
 	}
 	name := "wp relations " + args[0]
 	switch args[0] {
 	case "list":
 		return parseIDCommand(name, "list", args[1:])
+	case "show":
+		return parseIDCommand(name, "show", args[1:])
 	case "add":
 		return parseLeaf(name, args[1:], func(options map[string]option, command *Command) {
 			options["to"] = option{value: true, set: func(value string) error {
@@ -472,7 +751,23 @@ func parseRelations(args []string) (Command, error) {
 				command.toSet = true
 				return nil
 			}}
-			options["type"] = option{value: true, set: func(value string) error { command.Type = value; command.typeSet = true; return nil }}
+			options["type"] = option{value: true, set: func(value string) error {
+				if strings.TrimSpace(value) == "" {
+					return errors.New("--type must not be empty")
+				}
+				command.Type = value
+				command.typeSet = true
+				return nil
+			}}
+			options["description"] = option{value: true, set: func(value string) error { command.Description, command.descriptionSet = &value, true; return nil }}
+			options["lag"] = option{value: true, set: func(value string) error {
+				parsed, err := strconv.Atoi(value)
+				if err != nil {
+					return errors.New("--lag must be an integer")
+				}
+				command.Lag, command.lagSet = &parsed, true
+				return nil
+			}}
 		}, func(command Command, positional []string) (Command, error) {
 			if len(positional) != 1 {
 				return command, errors.New("requires one numeric ID")
@@ -487,6 +782,39 @@ func parseRelations(args []string) (Command, error) {
 			}
 			if !command.typeSet || command.Type == "" {
 				return command, errors.New("--type is required")
+			}
+			return command, nil
+		})
+	case "update":
+		return parseLeaf(name, args[1:], func(options map[string]option, command *Command) {
+			options["type"] = option{value: true, set: func(value string) error {
+				if strings.TrimSpace(value) == "" {
+					return errors.New("--type must not be empty")
+				}
+				command.Type = value
+				command.typeSet = true
+				return nil
+			}}
+			options["description"] = option{value: true, set: func(value string) error { command.Description, command.descriptionSet = &value, true; return nil }}
+			options["lag"] = option{value: true, set: func(value string) error {
+				parsed, err := strconv.Atoi(value)
+				if err != nil {
+					return errors.New("--lag must be an integer")
+				}
+				command.Lag, command.lagSet = &parsed, true
+				return nil
+			}}
+		}, func(command Command, positional []string) (Command, error) {
+			if len(positional) != 1 {
+				return command, errors.New("requires one numeric ID")
+			}
+			id, err := strconv.Atoi(positional[0])
+			if err != nil {
+				return command, errors.New("ID must be an integer")
+			}
+			command.ID = id
+			if !command.typeSet && !command.descriptionSet && !command.lagSet {
+				return command, errors.New("provide at least one update option")
 			}
 			return command, nil
 		})
@@ -513,6 +841,52 @@ func parseRelations(args []string) (Command, error) {
 	default:
 		return Command{}, usage("unknown wp relations subcommand %q", args[0])
 	}
+}
+
+func parseWPComment(args []string) (Command, error) {
+	return parseLeaf("wp comment", args, func(options map[string]option, command *Command) {
+		options["comment"] = option{value: true, set: func(value string) error {
+			command.Comment, command.commentSet = &value, true
+			return nil
+		}}
+		options["notify"] = option{value: true, set: func(value string) error {
+			parsed, err := strconv.ParseBool(value)
+			if err != nil {
+				return errors.New("--notify must be true or false")
+			}
+			command.Notify = &parsed
+			return nil
+		}}
+	}, func(command Command, positional []string) (Command, error) {
+		if len(positional) != 1 {
+			return command, errors.New("requires one numeric ID")
+		}
+		id, err := strconv.Atoi(positional[0])
+		if err != nil {
+			return command, errors.New("ID must be an integer")
+		}
+		command.ID = id
+		if !command.commentSet || command.Comment == nil || strings.TrimSpace(*command.Comment) == "" {
+			return command, errors.New("--comment is required")
+		}
+		return command, nil
+	})
+}
+
+func parseWPFormUpdate(args []string) (Command, error) {
+	return parseLeaf("wp form-update", args, func(options map[string]option, command *Command) {
+		addMergeOptions(options, command)
+	}, func(command Command, positional []string) (Command, error) {
+		if len(positional) != 1 {
+			return command, errors.New("requires one numeric ID")
+		}
+		id, err := strconv.Atoi(positional[0])
+		if err != nil {
+			return command, errors.New("ID must be an integer")
+		}
+		command.ID = id
+		return command, nil
+	})
 }
 
 func parseFormDump(args []string) (Command, error) {
@@ -719,9 +1093,17 @@ func renderResult(command Command, data map[string]any, writer io.Writer) error 
 	case "statuses list":
 		renderNamedCollection(writer, data, "Statuses", func(item map[string]any) string { return row(item, "id", "name") })
 	case "types list":
-		renderNamedCollection(writer, data, "Types in project "+command.Project, func(item map[string]any) string { return row(item, "id", "name") })
+		title := "Types"
+		if command.Project != "" {
+			title = "Types in project " + command.Project
+		}
+		renderNamedCollection(writer, data, title, func(item map[string]any) string { return row(item, "id", "name") })
 	case "users list":
-		renderUsers(writer, data, "Assignable users in project "+command.Project)
+		title := "Users"
+		if command.Project != "" {
+			title = "Assignable users in project " + command.Project
+		}
+		renderUsers(writer, data, title)
 	case "queries list":
 		scope := "global"
 		if command.Project != "" {
@@ -735,19 +1117,71 @@ func renderResult(command Command, data map[string]any, writer io.Writer) error 
 	case "categories list":
 		renderNamedCollection(writer, data, "Categories in project "+command.Project, func(item map[string]any) string { return row(item, "id", "name") })
 	case "versions list":
-		renderNamedCollection(writer, data, "Versions in project "+command.Project, func(item map[string]any) string { return row(item, "id", "name", "status") })
+		title := "Versions"
+		if command.Project != "" {
+			title = "Versions in project " + command.Project
+		}
+		renderNamedCollection(writer, data, title, func(item map[string]any) string { return row(item, "id", "name", "status") })
 	case "time list":
 		renderNamedCollectionTotal(writer, data, "Time entries", func(item map[string]any) string { return row(item, "id", "hours", "spentOn") })
 	case "time show":
 		renderFields(writer, data, "id", "hours", "spentOn")
+	case "time form-create":
+		renderFormSummary(writer, "Create", data)
+	case "time form-update":
+		renderFormSummary(writer, "Update", data)
+	case "time create":
+		if command.DryRun {
+			renderFormSummary(writer, "Create", data)
+		} else {
+			fmt.Fprintf(writer, "Created time entry id=%s hours=%s spentOn=%s\n", valueOr(data, "id", "?"), valueOr(data, "hours", ""), valueOr(data, "spentOn", ""))
+		}
+	case "time update":
+		if command.DryRun {
+			renderFormSummary(writer, "Update", data)
+		} else {
+			fmt.Fprintf(writer, "Updated time entry id=%s hours=%s spentOn=%s\n", valueOr(data, "id", "?"), valueOr(data, "hours", ""), valueOr(data, "spentOn", ""))
+		}
+	case "time delete":
+		fmt.Fprintf(writer, "Deleted time entry id=%d\n", command.ID)
+	case "time activities show":
+		renderFields(writer, data, "id", "name", "default")
+	case "time schema":
+		renderFields(writer, data, "_type")
 	case "memberships list":
 		renderNamedCollectionTotal(writer, data, "Memberships", func(item map[string]any) string { return row(item, "id") })
+	case "portfolios list":
+		renderNamedCollectionTotal(writer, data, "Portfolios", func(item map[string]any) string { return row(item, "id", "identifier", "name") })
+	case "portfolios show":
+		renderFields(writer, data, "id", "identifier", "name", "active")
+	case "programs list":
+		renderNamedCollectionTotal(writer, data, "Programs", func(item map[string]any) string { return row(item, "id", "identifier", "name") })
+	case "programs show":
+		renderFields(writer, data, "id", "identifier", "name", "active")
+	case "labels list":
+		renderNamedCollectionTotal(writer, data, "Labels", func(item map[string]any) string { return row(item, "id", "name") })
+	case "labels show":
+		renderFields(writer, data, "id", "name")
+	case "custom-fields show":
+		renderFields(writer, data, "id", "name", "fieldFormat")
+	case "custom-fields items":
+		renderNamedCollectionTotal(writer, data, "Custom field items", func(item map[string]any) string { return row(item, "id", "label", "short") })
+	case "custom-fields item-show":
+		renderFields(writer, data, "id", "label", "short")
+	case "custom-options show":
+		renderFields(writer, data, "id", "value")
 	case "revisions show":
 		renderFields(writer, data, "id", "createdAt", "_type")
 	case "wp list":
-		renderNamedCollectionTotal(writer, data, "Work packages in project "+command.Project, workPackageRow)
+		title := "Work packages"
+		if command.Project != "" {
+			title = "Work packages in project " + command.Project
+		}
+		renderNamedCollectionTotal(writer, data, title, workPackageRow)
 	case "wp show":
 		renderWorkPackage(writer, data)
+	case "wp comment":
+		fmt.Fprintf(writer, "Added comment activity id=%s to work package %d\n", valueOr(data, "id", "?"), command.ID)
 	case "wp activities":
 		renderNamedCollectionTotal(writer, data, "Activities for work package "+strconv.Itoa(command.ID), activityRow)
 	case "wp available-projects":
@@ -766,12 +1200,18 @@ func renderResult(command Command, data map[string]any, writer io.Writer) error 
 		fmt.Fprintf(writer, "Removed watcher user=%d from work package %d\n", command.User, command.ID)
 	case "wp relations list":
 		renderNamedCollection(writer, data, "Relations for work package "+strconv.Itoa(command.ID), relationRow)
+	case "wp relations show":
+		renderFields(writer, data, "id", "type", "description", "lag")
 	case "wp relations add":
 		fmt.Fprintf(writer, "Added relation on work package %d: %s -> %d\n", command.ID, command.Type, command.To)
+	case "wp relations update":
+		fmt.Fprintf(writer, "Updated relation id=%s type=%s\n", valueOr(data, "id", "?"), valueOr(data, "type", ""))
 	case "wp relations remove":
 		fmt.Fprintf(writer, "Removed relation id=%d\n", command.Relation)
 	case "wp form-dump-create":
 		renderFormSummary(writer, "Create", data)
+	case "wp form-update":
+		renderFormSummary(writer, "Update", data)
 	case "wp create":
 		if command.DryRun {
 			renderFormSummary(writer, "Create", data)
@@ -952,13 +1392,19 @@ func dispatch(ctx context.Context, client *openproject.Client, command Command) 
 	case "health", "whoami":
 		return client.GetMe(ctx)
 	case "projects list":
-		return client.ListProjects(ctx, command.PageSize, command.Offset)
+		return client.ListProjectsWithFilters(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
 	case "statuses list":
 		return client.ListStatuses(ctx)
 	case "types list":
-		return client.ListTypesForProject(ctx, command.Project)
+		if command.Project != "" {
+			return client.ListTypesForProject(ctx, command.Project)
+		}
+		return client.ListTypes(ctx)
 	case "users list":
-		return client.ListAvailableAssignees(ctx, command.Project)
+		if command.Project != "" {
+			return client.ListAvailableAssignees(ctx, command.Project)
+		}
+		return client.ListUsers(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
 	case "queries list":
 		return client.ListQueries(ctx, nullableProject(command.Project), command.PageSize, command.Offset)
 	case "queries show":
@@ -970,19 +1416,64 @@ func dispatch(ctx context.Context, client *openproject.Client, command Command) 
 	case "categories list":
 		return client.ListCategoriesForProject(ctx, command.Project)
 	case "versions list":
-		return client.ListVersionsForProject(ctx, command.Project)
+		if command.Project != "" {
+			return client.ListVersionsForProject(ctx, command.Project)
+		}
+		return client.ListVersions(ctx, nullableFilters(command.Filters))
 	case "time list":
-		return client.ListTimeEntries(ctx, command.Filters, command.PageSize, command.Offset)
+		return client.ListTimeEntries(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
 	case "time show":
 		return client.GetTimeEntry(ctx, command.ID)
+	case "time form-create":
+		if command.MergeJSON == nil {
+			return client.GetCreateTimeEntryForm(ctx)
+		}
+		return client.GetCreateTimeEntryForm(ctx, command.MergeJSON)
+	case "time form-update":
+		if command.MergeJSON == nil {
+			return client.GetUpdateTimeEntryForm(ctx, command.ID)
+		}
+		return client.GetUpdateTimeEntryForm(ctx, command.ID, command.MergeJSON)
+	case "time create":
+		return client.CreateTimeEntry(ctx, dereference(command.Hours), dereference(command.SpentOn), nullableProject(command.Project), nullableInt(command.WorkPackageID), nullableInt(command.ActivityID), command.Comment, command.MergeJSON, command.DryRun)
+	case "time update":
+		return client.UpdateTimeEntry(ctx, command.ID, command.Hours, command.SpentOn, nullableProject(command.Project), nullableInt(command.WorkPackageID), nullableInt(command.ActivityID), command.Comment, command.MergeJSON, command.DryRun)
+	case "time delete":
+		return client.DeleteTimeEntry(ctx, command.ID)
+	case "time activities show":
+		return client.GetTimeEntryActivity(ctx, command.ID)
+	case "time schema":
+		return client.GetTimeEntrySchema(ctx)
 	case "memberships list":
 		return client.ListMemberships(ctx, nullableProject(command.Project), command.PageSize, command.Offset)
+	case "portfolios list":
+		return client.ListPortfolios(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
+	case "portfolios show":
+		return client.GetPortfolio(ctx, command.ResourceID)
+	case "programs list":
+		return client.ListPrograms(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
+	case "programs show":
+		return client.GetProgram(ctx, command.ResourceID)
+	case "labels list":
+		return client.ListLabels(ctx, nullableFilters(command.Filters), command.PageSize, command.Offset)
+	case "labels show":
+		return client.GetLabel(ctx, command.ID)
+	case "custom-fields show":
+		return client.GetCustomField(ctx, command.ID)
+	case "custom-fields items":
+		return client.ListCustomFieldItems(ctx, command.ID, command.Parent, command.Depth, nullableFilters(command.Filters))
+	case "custom-fields item-show":
+		return client.GetCustomFieldItem(ctx, command.ID)
+	case "custom-options show":
+		return client.GetCustomOption(ctx, command.ID)
 	case "revisions show":
 		return client.GetRevision(ctx, command.ID)
 	case "wp list":
-		return client.ListWorkPackages(ctx, command.Project, command.Filters, command.PageSize, command.Offset)
+		return client.ListWorkPackages(ctx, nullableProject(command.Project), nullableFilters(command.Filters), command.PageSize, command.Offset)
 	case "wp show":
 		return client.GetWorkPackage(ctx, command.ID)
+	case "wp comment":
+		return client.CommentWorkPackage(ctx, command.ID, *command.Comment, command.Notify)
 	case "wp activities":
 		return client.ListWorkPackageActivities(ctx, command.ID, command.PageSize, command.Offset)
 	case "wp available-projects":
@@ -1001,12 +1492,31 @@ func dispatch(ctx context.Context, client *openproject.Client, command Command) 
 		return client.RemoveWorkPackageWatcher(ctx, command.ID, command.User)
 	case "wp relations list":
 		return client.ListWorkPackageRelations(ctx, command.ID)
+	case "wp relations show":
+		return client.GetRelation(ctx, command.ID)
 	case "wp relations add":
+		if command.Description != nil || command.Lag != nil {
+			return client.AddWorkPackageRelation(ctx, command.ID, command.To, command.Type, openproject.RelationOptions{
+				Description: command.Description,
+				Lag:         command.Lag,
+			})
+		}
 		return client.AddWorkPackageRelation(ctx, command.ID, command.To, command.Type)
+	case "wp relations update":
+		var relationType *string
+		if command.typeSet {
+			relationType = &command.Type
+		}
+		return client.UpdateRelation(ctx, command.ID, relationType, command.Description, command.Lag)
 	case "wp relations remove":
 		return client.RemoveRelation(ctx, command.Relation)
 	case "wp form-dump-create":
 		return client.GetCreateWorkPackageForm(ctx, command.Project, command.MergeJSON)
+	case "wp form-update":
+		if command.MergeJSON == nil {
+			return client.GetUpdateWorkPackageForm(ctx, command.ID)
+		}
+		return client.GetUpdateWorkPackageForm(ctx, command.ID, command.MergeJSON)
 	case "wp create":
 		return client.CreateWorkPackage(ctx, command.Project, command.TypeID, dereference(command.Subject), command.Description, command.MergeJSON, command.DryRun)
 	case "wp update":
@@ -1016,6 +1526,12 @@ func dispatch(ctx context.Context, client *openproject.Client, command Command) 
 	}
 }
 
+func nullableFilters(filters []any) any {
+	if filters == nil {
+		return nil
+	}
+	return filters
+}
 func nullableProject(value string) any {
 	if value == "" {
 		return nil
