@@ -153,7 +153,7 @@ The following table maps the public Python `jinna-pm` command grammar to `jinna`
 | `wp relations update ID [--type TYPE] [--description TEXT] [--lag N]` | update relation | `PATCH /relations/{id}` with any of `type`, `description`, `lag` |
 | `wp relations remove --relation RELATION_ID` | remove relation | `DELETE /relations/{id}`; 204 becomes `{}` |
 | `wp form-dump-create --project PROJECT` | create-form inspection | `POST /projects/{project}/work_packages/form` with `{}` or `--merge-json`; never commits |
-| `wp form-update ID` | update-form inspection | `POST /work_packages/{id}/form` with `{}` or `--merge-json`; never commits |
+| `wp form-update ID` | update-form inspection | Auto-fetch `lockVersion` via `GET /work_packages/{id}` when omitted/null, then `POST /work_packages/{id}/form`; never commits |
 | `wp create --project PROJECT --type-id TYPE_ID --subject SUBJECT` | create work package | Bootstrap form, validate form, dynamic commit `POST` |
 | `wp update ID` | update work package | Get `lockVersion`, validate form, dynamic commit `PATCH` |
 

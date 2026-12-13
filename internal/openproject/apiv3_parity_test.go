@@ -517,41 +517,220 @@ func TestRelationsParity(t *testing.T) {
 
 func TestGetUpdateWorkPackageForm(t *testing.T) {
 	ctx := context.Background()
-	var bodies []map[string]any
-	var paths []string
 
-	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		paths = append(paths, r.Method+" "+r.URL.Path)
-		bodies = append(bodies, readJSONBody(t, r))
-		return endpointResponse(http.StatusOK, `{"_type":"Form"}`, r), nil
-	})
-	client, err := NewClient(testConfig(config.AuthBasic), WithTransport(transport))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-
-	if _, err := client.GetUpdateWorkPackageForm(ctx, 12); err != nil {
-		t.Fatalf("GetUpdateWorkPackageForm() error = %v", err)
-	}
-	if _, err := client.GetUpdateWorkPackageForm(ctx, 12, nil); err != nil {
-		t.Fatalf("GetUpdateWorkPackageForm(nil) error = %v", err)
-	}
-	if _, err := client.GetUpdateWorkPackageForm(ctx, 12, map[string]any{"subject": "new"}); err != nil {
-		t.Fatalf("GetUpdateWorkPackageForm(body) error = %v", err)
-	}
-
-	for i := range paths {
-		if paths[i] != "POST /api/v3/work_packages/12/form" {
-			t.Fatalf("path[%d] = %s", i, paths[i])
+	t.Run("auto-fetches lockVersion when omitted, nil, or lockVersion is nil", func(t *testing.T) {
+		cases := []struct {
+			name      string
+			call      func(c *Client) (map[string]any, error)
+			wantBody  map[string]any
+			checkOrig func(t *testing.T)
+		}{
+			{
+				name: "no body",
+				call: func(c *Client) (map[string]any, error) {
+					return c.GetUpdateWorkPackageForm(ctx, 12)
+				},
+				wantBody: map[string]any{"lockVersion": float64(7)},
+			},
+			{
+				name: "nil body",
+				call: func(c *Client) (map[string]any, error) {
+					return c.GetUpdateWorkPackageForm(ctx, 12, nil)
+				},
+				wantBody: map[string]any{"lockVersion": float64(7)},
+			},
 		}
-	}
-	if !reflect.DeepEqual(bodies[0], map[string]any{}) || !reflect.DeepEqual(bodies[1], map[string]any{}) {
-		t.Fatalf("empty/nil bodies = %#v, %#v; want {}", bodies[0], bodies[1])
-	}
-	if !reflect.DeepEqual(bodies[2], map[string]any{"subject": "new"}) {
-		t.Fatalf("custom body = %#v", bodies[2])
-	}
+
+		noLockBody := map[string]any{
+			"subject": "new",
+			"_links":  map[string]any{"status": map[string]any{"href": "/api/v3/statuses/2"}},
+		}
+		cases = append(cases, struct {
+			name      string
+			call      func(c *Client) (map[string]any, error)
+			wantBody  map[string]any
+			checkOrig func(t *testing.T)
+		}{
+			name: "body without lockVersion",
+			call: func(c *Client) (map[string]any, error) {
+				return c.GetUpdateWorkPackageForm(ctx, 12, noLockBody)
+			},
+			wantBody: map[string]any{
+				"lockVersion": float64(7),
+				"subject":     "new",
+				"_links":      map[string]any{"status": map[string]any{"href": "/api/v3/statuses/2"}},
+			},
+			checkOrig: func(t *testing.T) {
+				t.Helper()
+				if _, exists := noLockBody["lockVersion"]; exists {
+					t.Fatalf("caller map was mutated: %#v", noLockBody)
+				}
+			},
+		})
+
+		nilLockBody := map[string]any{
+			"lockVersion": nil,
+			"subject":     "with-nil-lock",
+		}
+		cases = append(cases, struct {
+			name      string
+			call      func(c *Client) (map[string]any, error)
+			wantBody  map[string]any
+			checkOrig func(t *testing.T)
+		}{
+			name: "body with nil lockVersion",
+			call: func(c *Client) (map[string]any, error) {
+				return c.GetUpdateWorkPackageForm(ctx, 12, nilLockBody)
+			},
+			wantBody: map[string]any{
+				"lockVersion": float64(7),
+				"subject":     "with-nil-lock",
+			},
+			checkOrig: func(t *testing.T) {
+				t.Helper()
+				v, exists := nilLockBody["lockVersion"]
+				if !exists || v != nil {
+					t.Fatalf("caller map with nil lockVersion was mutated: %#v", nilLockBody)
+				}
+			},
+		})
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				var paths []string
+				var bodies []map[string]any
+				transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					paths = append(paths, r.Method+" "+r.URL.Path)
+					bodies = append(bodies, readJSONBody(t, r))
+					if r.Method == http.MethodGet && r.URL.Path == "/api/v3/work_packages/12" {
+						return endpointResponse(http.StatusOK, `{"id":12,"lockVersion":7}`, r), nil
+					}
+					return endpointResponse(http.StatusOK, `{"_type":"Form"}`, r), nil
+				})
+				client, err := NewClient(testConfig(config.AuthBasic), WithTransport(transport))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(client.Close)
+
+				if _, err := tc.call(client); err != nil {
+					t.Fatalf("GetUpdateWorkPackageForm() error = %v", err)
+				}
+				wantPaths := []string{
+					"GET /api/v3/work_packages/12",
+					"POST /api/v3/work_packages/12/form",
+				}
+				if !reflect.DeepEqual(paths, wantPaths) {
+					t.Fatalf("paths = %#v, want %#v", paths, wantPaths)
+				}
+				if !reflect.DeepEqual(bodies[1], tc.wantBody) {
+					t.Fatalf("POST body = %#v, want %#v", bodies[1], tc.wantBody)
+				}
+				if tc.checkOrig != nil {
+					tc.checkOrig(t)
+				}
+			})
+		}
+	})
+
+	t.Run("preserves explicit non-nil lockVersion without prior GET", func(t *testing.T) {
+		for _, tc := range []struct {
+			name        string
+			lockVersion any
+			wantLock    float64
+		}{
+			{name: "positive lockVersion", lockVersion: 3, wantLock: 3},
+			{name: "zero lockVersion", lockVersion: 0, wantLock: 0},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var paths []string
+				var bodies []map[string]any
+				transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					paths = append(paths, r.Method+" "+r.URL.Path)
+					bodies = append(bodies, readJSONBody(t, r))
+					return endpointResponse(http.StatusOK, `{"_type":"Form"}`, r), nil
+				})
+				client, err := NewClient(testConfig(config.AuthBasic), WithTransport(transport))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(client.Close)
+
+				callerBody := map[string]any{"lockVersion": tc.lockVersion, "subject": "explicit"}
+				if _, err := client.GetUpdateWorkPackageForm(ctx, 12, callerBody); err != nil {
+					t.Fatalf("GetUpdateWorkPackageForm() error = %v", err)
+				}
+				wantPaths := []string{"POST /api/v3/work_packages/12/form"}
+				if !reflect.DeepEqual(paths, wantPaths) {
+					t.Fatalf("paths = %#v, want %#v", paths, wantPaths)
+				}
+				wantBody := map[string]any{"lockVersion": tc.wantLock, "subject": "explicit"}
+				if !reflect.DeepEqual(bodies[0], wantBody) {
+					t.Fatalf("POST body = %#v, want %#v", bodies[0], wantBody)
+				}
+			})
+		}
+	})
+
+	t.Run("returns error when GetWorkPackage fails", func(t *testing.T) {
+		var paths []string
+		transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			paths = append(paths, r.Method+" "+r.URL.Path)
+			return endpointResponse(http.StatusNotFound, `{"_type":"Error","message":"Not found"}`, r), nil
+		})
+		client, err := NewClient(testConfig(config.AuthBasic), WithTransport(transport))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(client.Close)
+
+		_, err = client.GetUpdateWorkPackageForm(ctx, 12)
+		if err == nil {
+			t.Fatal("expected error when GetWorkPackage fails")
+		}
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound {
+			t.Fatalf("err = %v, want 404 APIError", err)
+		}
+		if !reflect.DeepEqual(paths, []string{"GET /api/v3/work_packages/12"}) {
+			t.Fatalf("paths = %#v, want only GET", paths)
+		}
+	})
+
+	t.Run("returns error when GetWorkPackage response lacks lockVersion", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			resp string
+		}{
+			{name: "missing key", resp: `{"id":12,"subject":"no lock"}`},
+			{name: "null value", resp: `{"id":12,"lockVersion":null}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var paths []string
+				transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					paths = append(paths, r.Method+" "+r.URL.Path)
+					return endpointResponse(http.StatusOK, tc.resp, r), nil
+				})
+				client, err := NewClient(testConfig(config.AuthBasic), WithTransport(transport))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(client.Close)
+
+				_, err = client.GetUpdateWorkPackageForm(ctx, 12)
+				if err == nil {
+					t.Fatal("expected error when lockVersion is missing")
+				}
+				var apiErr *APIError
+				if !errors.As(err, &apiErr) || apiErr.Message != "Work package has no lockVersion" {
+					t.Fatalf("err = %v, want APIError with 'Work package has no lockVersion'", err)
+				}
+				if !reflect.DeepEqual(paths, []string{"GET /api/v3/work_packages/12"}) {
+					t.Fatalf("paths = %#v, want only GET", paths)
+				}
+			})
+		}
+	})
 }
 
 func TestGlobalSearchesAndV18Catalogs(t *testing.T) {

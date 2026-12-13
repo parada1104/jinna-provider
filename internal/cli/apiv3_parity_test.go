@@ -141,20 +141,30 @@ func TestAPIv3ParityParseAndValidation(t *testing.T) {
 }
 
 func TestRunWorkPackageCommentAndFormUpdate(t *testing.T) {
-	var seenMethod, seenPath, seenQuery string
-	var seenBody map[string]any
+	type capturedReq struct {
+		method string
+		path   string
+		query  string
+		body   map[string]any
+	}
+	var reqs []capturedReq
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seenMethod = r.Method
-		seenPath = r.URL.Path
-		seenQuery = r.URL.RawQuery
 		raw, _ := io.ReadAll(r.Body)
-		seenBody = nil
+		var decoded map[string]any
 		if len(raw) > 0 {
-			_ = json.Unmarshal(raw, &seenBody)
+			_ = json.Unmarshal(raw, &decoded)
 		}
+		reqs = append(reqs, capturedReq{
+			method: r.Method,
+			path:   r.URL.Path,
+			query:  r.URL.RawQuery,
+			body:   decoded,
+		})
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
+		case "/api/v3/work_packages/9":
+			_, _ = w.Write([]byte(`{"id":9,"lockVersion":5}`))
 		case "/api/v3/work_packages/9/activities":
 			_, _ = w.Write([]byte(`{"id":42,"comment":{"raw":"hello"}}`))
 		case "/api/v3/work_packages/9/form":
@@ -171,22 +181,40 @@ func TestRunWorkPackageCommentAndFormUpdate(t *testing.T) {
 	if code := Run([]string{"wp", "comment", "9", "--comment", "hello", "--notify", "false"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("wp comment code = %d, stderr = %q", code, stderr.String())
 	}
-	if seenMethod != http.MethodPost || seenPath != "/api/v3/work_packages/9/activities" || seenQuery != "notify=false" {
-		t.Fatalf("got %s %s?%s", seenMethod, seenPath, seenQuery)
+	if len(reqs) != 1 || reqs[0].method != http.MethodPost || reqs[0].path != "/api/v3/work_packages/9/activities" || reqs[0].query != "notify=false" {
+		t.Fatalf("got %#v", reqs)
 	}
-	if commentObj, ok := seenBody["comment"].(map[string]any); !ok || commentObj["raw"] != "hello" {
-		t.Fatalf("body = %#v", seenBody)
+	if commentObj, ok := reqs[0].body["comment"].(map[string]any); !ok || commentObj["raw"] != "hello" {
+		t.Fatalf("body = %#v", reqs[0].body)
 	}
 	if stdout.String() != "Added comment activity id=42 to work package 9\n" {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
 
+	reqs = nil
 	stdout.Reset()
 	if code := Run([]string{"wp", "form-update", "9"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("wp form-update code = %d, stderr = %q", code, stderr.String())
 	}
-	if seenMethod != http.MethodPost || seenPath != "/api/v3/work_packages/9/form" || len(seenBody) != 0 {
-		t.Fatalf("got %s %s body=%#v", seenMethod, seenPath, seenBody)
+	if len(reqs) != 2 ||
+		reqs[0].method != http.MethodGet || reqs[0].path != "/api/v3/work_packages/9" ||
+		reqs[1].method != http.MethodPost || reqs[1].path != "/api/v3/work_packages/9/form" ||
+		reqs[1].body["lockVersion"] != float64(5) {
+		t.Fatalf("wp form-update reqs = %#v", reqs)
+	}
+	if stdout.String() != "Update form validated. validationErrors=0\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+
+	reqs = nil
+	stdout.Reset()
+	if code := Run([]string{"wp", "form-update", "9", "--merge-json", `{"lockVersion":0,"subject":"x"}`}, &stdout, &stderr); code != 0 {
+		t.Fatalf("wp form-update explicit lockVersion code = %d, stderr = %q", code, stderr.String())
+	}
+	if len(reqs) != 1 ||
+		reqs[0].method != http.MethodPost || reqs[0].path != "/api/v3/work_packages/9/form" ||
+		reqs[0].body["lockVersion"] != float64(0) || reqs[0].body["subject"] != "x" {
+		t.Fatalf("wp form-update explicit lockVersion reqs = %#v", reqs)
 	}
 	if stdout.String() != "Update form validated. validationErrors=0\n" {
 		t.Fatalf("stdout = %q", stdout.String())

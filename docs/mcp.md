@@ -178,7 +178,7 @@ Write inputs are intentionally narrow:
 | Tool | Required/important inputs | Effect |
 |---|---|---|
 | `work_package_form_create` | `project_id`, optional `merge_json` object | Validate/inspect a work package create form; never commits |
-| `work_package_form_update` | `work_package_id`, optional `merge_json` object | Validate/inspect a work package update form; never commits |
+| `work_package_form_update` | `work_package_id`, optional `merge_json` object | Auto-fetch `lockVersion` when omitted/null and validate/inspect a work package update form; never commits |
 | `work_package_create` | `project_id`, `type_id`, `subject`; optional `description`, `merge_json`, `dry_run` | Form bootstrap → validation → dynamic POST commit, unless dry-run |
 | `work_package_update` | `work_package_id` and at least one update field; optional `merge_json`, `dry_run` | GET lock version → validation form → dynamic PATCH commit, unless dry-run |
 | `work_package_comment_create` | `work_package_id`, `comment`; optional `notify` | Post a comment activity on a work package |

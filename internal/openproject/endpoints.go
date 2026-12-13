@@ -593,13 +593,37 @@ func (c *Client) postUpdateWorkPackageForm(ctx context.Context, workPackageID an
 }
 
 // GetUpdateWorkPackageForm posts a caller-supplied payload to the work-package
-// update form. With no body or a nil body, it sends {}.
+// update form. When no body is provided, the body is nil, or the body omits a
+// non-nil lockVersion, it first fetches the work package to obtain its current
+// lockVersion (required by OpenProject v18 to avoid HTTP 409 UpdateConflict)
+// and merges it without mutating the caller's map. When the caller supplies a
+// non-nil lockVersion (including 0), it is sent directly without a prior GET.
 func (c *Client) GetUpdateWorkPackageForm(ctx context.Context, workPackageID any, body ...map[string]any) (map[string]any, error) {
 	var requestBody map[string]any
 	if len(body) > 0 {
 		requestBody = body[0]
 	}
-	return c.postUpdateWorkPackageForm(ctx, workPackageID, requestBody)
+	if requestBody != nil {
+		if lv, ok := requestBody["lockVersion"]; ok && lv != nil {
+			return c.postUpdateWorkPackageForm(ctx, workPackageID, requestBody)
+		}
+	}
+
+	current, err := c.GetWorkPackage(ctx, workPackageID)
+	if err != nil {
+		return nil, err
+	}
+	lockVersion, ok := current["lockVersion"]
+	if !ok || lockVersion == nil {
+		return nil, newFormAPIError("Work package has no lockVersion", current, c.token)
+	}
+
+	base := map[string]any{"lockVersion": lockVersion}
+	if requestBody != nil {
+		base = DeepMergeJSON(base, requestBody)
+		base["lockVersion"] = lockVersion
+	}
+	return c.postUpdateWorkPackageForm(ctx, workPackageID, base)
 }
 
 // UpdateWorkPackage gets the current lockVersion, validates an update through

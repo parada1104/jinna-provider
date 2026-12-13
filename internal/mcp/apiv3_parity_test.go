@@ -454,12 +454,17 @@ func TestAPIv3ParityWriteTools(t *testing.T) {
 		}
 		var reqs []req
 		client := newTestClient(t, func(r *http.Request) (*http.Response, error) {
-			raw, _ := io.ReadAll(r.Body)
 			decoded := map[string]any{}
-			if len(raw) > 0 {
-				_ = json.Unmarshal(raw, &decoded)
+			if r.Body != nil {
+				raw, _ := io.ReadAll(r.Body)
+				if len(raw) > 0 {
+					_ = json.Unmarshal(raw, &decoded)
+				}
 			}
 			reqs = append(reqs, req{r.Method, r.URL.Path, decoded})
+			if r.Method == http.MethodGet && r.URL.Path == "/api/v3/work_packages/9" {
+				return jsonResponse(http.StatusOK, `{"id":9,"lockVersion":4}`), nil
+			}
 			return jsonResponse(http.StatusOK, `{"_type":"Form"}`), nil
 		})
 		session, closeSession := connectTestSession(t, client)
@@ -470,6 +475,7 @@ func TestAPIv3ParityWriteTools(t *testing.T) {
 			args map[string]any
 		}{
 			{"work_package_form_update", map[string]any{"work_package_id": 9, "merge_json": map[string]any{"subject": "x"}}},
+			{"work_package_form_update", map[string]any{"work_package_id": 9, "merge_json": map[string]any{"lockVersion": 0, "subject": "explicit"}}},
 			{"time_entry_form_create", map[string]any{}},
 			{"time_entry_form_update", map[string]any{"time_entry_id": 12, "merge_json": map[string]any{"hours": "PT2H"}}},
 		}
@@ -479,17 +485,23 @@ func TestAPIv3ParityWriteTools(t *testing.T) {
 				t.Fatalf("%s = %#v, %v", c.name, res, err)
 			}
 		}
-		if len(reqs) != 3 {
-			t.Fatalf("reqs = %d, want 3", len(reqs))
+		if len(reqs) != 5 {
+			t.Fatalf("reqs = %d (%#v), want 5", len(reqs), reqs)
 		}
-		if reqs[0].path != "/api/v3/work_packages/9/form" || reqs[0].body["subject"] != "x" {
+		if reqs[0].method != http.MethodGet || reqs[0].path != "/api/v3/work_packages/9" {
 			t.Fatalf("req[0] = %#v", reqs[0])
 		}
-		if reqs[1].path != "/api/v3/time_entries/form" || len(reqs[1].body) != 0 {
+		if reqs[1].method != http.MethodPost || reqs[1].path != "/api/v3/work_packages/9/form" || reqs[1].body["lockVersion"] != float64(4) || reqs[1].body["subject"] != "x" {
 			t.Fatalf("req[1] = %#v", reqs[1])
 		}
-		if reqs[2].path != "/api/v3/time_entries/12/form" || reqs[2].body["hours"] != "PT2H" {
+		if reqs[2].method != http.MethodPost || reqs[2].path != "/api/v3/work_packages/9/form" || reqs[2].body["lockVersion"] != float64(0) || reqs[2].body["subject"] != "explicit" {
 			t.Fatalf("req[2] = %#v", reqs[2])
+		}
+		if reqs[3].path != "/api/v3/time_entries/form" || len(reqs[3].body) != 0 {
+			t.Fatalf("req[3] = %#v", reqs[3])
+		}
+		if reqs[4].path != "/api/v3/time_entries/12/form" || reqs[4].body["hours"] != "PT2H" {
+			t.Fatalf("req[4] = %#v", reqs[4])
 		}
 	})
 
