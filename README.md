@@ -80,26 +80,44 @@ This ordering is intentionally compatible with the Python reference. Keep local 
 
 ## CLI at a glance
 
-Commands preserve the Python reference grammar. Resource identifiers accepted by the reference as strings remain strings where applicable; CLI resource IDs are otherwise numeric. All CLI leaf commands accept `--json`, `--env-file PATH`, `--help`, and `-h` unless noted. Work-package form writes additionally accept `--merge-json` and `--dry-run`.
+Commands preserve the Python reference grammar and extend it for OpenProject v18 APIv3 parity (52 MCP tools and matching CLI commands). Resource identifiers accepted by the reference as strings (such as project, portfolio, and program identifiers) remain strings where applicable; other CLI resource IDs are numeric. All CLI leaf commands accept `--json`, `--env-file PATH`, `--help`, and `-h` unless noted. Form-backed work-package and time-entry writes additionally accept `--merge-json` and `--dry-run`.
 
 ```text
 jinna health | whoami
-jinna projects list [--page-size N] [--offset N]
+jinna projects list [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna statuses list
-jinna types list --project PROJECT
-jinna users list --project PROJECT
+jinna types list [--project PROJECT]
+jinna users list [--project PROJECT] [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna queries list [--project PROJECT] [--page-size N] [--offset N]
 jinna queries show ID
 jinna queries default [--project PROJECT]
 jinna priorities list
 jinna categories list --project PROJECT
-jinna versions list --project PROJECT
+jinna versions list [--project PROJECT] [--filters JSON_ARRAY]
 jinna time list [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna time show ID
+jinna time form-create [--merge-json OBJECT]
+jinna time form-update ID [--merge-json OBJECT]
+jinna time create [--hours DURATION] [--spent-on DATE] [--project PROJECT] [--work-package ID] [--activity ID] [--comment TEXT]
+jinna time update ID [--hours DURATION] [--spent-on DATE] [--project PROJECT] [--work-package ID] [--activity ID] [--comment TEXT]
+jinna time delete ID
+jinna time activities show ID
+jinna time schema
 jinna memberships list [--project PROJECT] [--page-size N] [--offset N]
+jinna portfolios list [--page-size N] [--offset N] [--filters JSON_ARRAY]
+jinna portfolios show ID
+jinna programs list [--page-size N] [--offset N] [--filters JSON_ARRAY]
+jinna programs show ID
+jinna labels list [--page-size N] [--offset N] [--filters JSON_ARRAY]
+jinna labels show ID
+jinna custom-fields show ID
+jinna custom-fields items ID [--parent ID] [--depth N] [--filters JSON_ARRAY]
+jinna custom-fields item-show ID
+jinna custom-options show ID
 jinna revisions show ID
-jinna wp list --project PROJECT [--page-size N] [--offset N] [--filters JSON_ARRAY]
+jinna wp list [--project PROJECT] [--page-size N] [--offset N] [--filters JSON_ARRAY]
 jinna wp show ID
+jinna wp comment ID --comment TEXT [--notify true|false]
 jinna wp activities ID [--page-size N] [--offset N]
 jinna wp available-projects ID [--page-size N] [--offset N]
 jinna wp relation-candidates ID [--page-size N] [--offset N]
@@ -109,11 +127,14 @@ jinna wp watchers list ID
 jinna wp watchers add ID --user USER_ID
 jinna wp watchers remove ID --user USER_ID
 jinna wp relations list ID
-jinna wp relations add ID --to WORK_PACKAGE_ID --type RELATION_TYPE
+jinna wp relations show ID
+jinna wp relations add ID --to WORK_PACKAGE_ID --type RELATION_TYPE [--description TEXT] [--lag N]
+jinna wp relations update ID [--type RELATION_TYPE] [--description TEXT] [--lag N]
 jinna wp relations remove --relation RELATION_ID
 jinna wp form-dump-create --project PROJECT [--merge-json OBJECT]
+jinna wp form-update ID [--merge-json OBJECT]
 jinna wp create --project PROJECT --type-id TYPE_ID --subject SUBJECT [--description MARKDOWN]
-jinna wp update ID [--subject SUBJECT] [--description MARKDOWN]
+jinna wp update ID [--subject SUBJECT] [--description MARKDOWN] [--status-id STATUS_ID] [--status-href HREF]
 jinna version
 ```
 
@@ -130,13 +151,13 @@ Exit codes are stable enough for scripts: usage/configuration errors use `2`; AP
 
 ## Form-backed writes
 
-OpenProject work-package writes are hypermedia form workflows, not guessed `POST /work_packages` or `PATCH /work_packages/{id}` shortcuts.
+OpenProject work-package and time-entry writes are hypermedia form workflows, not guessed `POST /work_packages`, `PATCH /work_packages/{id}`, `POST /time_entries`, or `PATCH /time_entries/{id}` shortcuts.
 
-- **Create** bootstraps `projects/{project}/work_packages/form`, merges the server payload with type/project links, subject, optional Markdown description, and the JSON overlay, validates with the same form endpoint, and follows the returned `_links.commit.href` for the final POST.
-- **Update** gets the current `lockVersion`, posts a server form containing requested fields and links, and follows the returned commit link for the final PATCH.
-- `--dry-run` returns the validated form and does not call its commit link. It is supported only as a meaningful safeguard for form-backed writes; `form-dump-create` never commits in any case.
+- **Create** (`wp create`, `time create`) bootstraps `projects/{project}/work_packages/form` or `time_entries/form`, merges the server payload with CLI flags/links and the `--merge-json` overlay, validates with the same form endpoint, and follows the returned `_links.commit.href` for the final POST.
+- **Update** (`wp update`, `time update`) validates requested fields and links against `work_packages/{id}/form` (requiring the current `lockVersion` for work packages; time entries have no `lockVersion` in APIv3) and follows the returned `_links.commit.href` for the final PATCH.
+- `--dry-run` returns the validated form and does not call its commit link. It is supported only as a meaningful safeguard for form-backed writes; `wp form-dump-create`, `wp form-update`, `time form-create`, and `time form-update` never commit in any case.
 - `--merge-json` wins over flags/defaults. Nested `_links` values merge by relation, so an overlay can add or replace one relation without discarding the others.
-- Validation errors, missing form payloads, missing `lockVersion`, and missing commit links are visible errors. The client never guesses a commit path and never retries a write.
+- Validation errors, missing form payloads, missing `lockVersion` (for work packages), and missing commit links are visible errors. The client never guesses a commit path and never retries a write.
 
 Use `--dry-run --json` first when introducing a new custom field or instance-specific relation. See [`docs/operations.md`](docs/operations.md) for payload examples and the complete safety behavior.
 
@@ -149,7 +170,7 @@ jinna mcp
 # or: jinna mcp --env-file ./openproject.env
 ```
 
-The process uses newline-delimited JSON-RPC over stdio. Protocol messages are written only to stdout; diagnostics go to stderr. It exposes named tools for the supported operations and does not expose arbitrary URL/method/body, shell, file, or token-inspection tools.
+The process uses newline-delimited JSON-RPC over stdio. Protocol messages are written only to stdout; diagnostics go to stderr. It exposes 52 named tools (37 read, 15 write/form) for OpenProject v18 APIv3 parity and does not expose arbitrary URL/method/body, shell, file, or token-inspection tools. See [`docs/mcp.md`](docs/mcp.md) for the full tool inventory and the OpenProject v18 `/mcp` APIv3 gap table.
 
 The selected SDK is `github.com/modelcontextprotocol/go-sdk v1.4.1`, with the `2025-06-18` protocol version. The project baseline is Go 1.25+, pinned to Go 1.26.11 by `mise.toml` and CI. The SDK is distributed under its upstream Apache-2.0/MIT/CC-BY-4.0 licensing transition; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`docs/mcp.md`](docs/mcp.md).
 

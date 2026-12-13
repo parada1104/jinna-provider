@@ -103,64 +103,112 @@ The v1.4.1 upgrade resolves the reachable SDK advisories reported for v1.3.1. Th
 
 ## Local tool inventory
 
-The local registry exposes one named tool per supported client operation. Read tools are annotated read-only; write tools require an explicit call. Identifiers accept strings or integers where OpenProject accepts either.
+The local registry exposes 52 named tools (37 read-only tools and 15 write/form tools), one per supported client operation. Read tools are annotated read-only; write tools require an explicit call. Identifiers accept strings or integers where OpenProject accepts either.
 
-### Read tools
+### Read tools (37)
 
 ```text
+categories_list
+custom_field_get
+custom_field_item_get
+custom_field_items_list
+custom_option_get
 health
+label_get
+labels_list
+memberships_list
+portfolio_get
+portfolios_list
+priorities_list
+program_get
+programs_list
 projects_list
+queries_list
+query_default
+query_get
+revision_get
 statuses_list
+time_entries_list
+time_entry_activity_get
+time_entry_get
+time_entry_schema_get
 types_list
 users_list
-queries_list
-query_get
-query_default
-priorities_list
-categories_list
 versions_list
-work_packages_list
-work_package_get
 work_package_activities
 work_package_available_projects
-work_package_relation_candidates
 work_package_available_watchers
-work_package_revisions
-revision_get
-work_package_watchers_list
+work_package_get
+work_package_relation_candidates
+work_package_relation_get
 work_package_relations_list
-time_entries_list
-time_entry_get
-memberships_list
+work_package_revisions
+work_package_watchers_list
+work_packages_list
 ```
 
-Common input names are `project_id`, `work_package_id`, `query_id`, `revision_id`, and `time_entry_id`. Collection tools accept optional `page_size` and `offset`, and list tools that support API filters accept a JSON `filters` array. `memberships_list` accepts an optional `project_id` and generates the OpenProject project equality filter.
+Common input names are `project_id`, `work_package_id`, `query_id`, `revision_id`, `relation_id`, `time_entry_id`, `activity_id`, `portfolio_id`, `program_id`, `label_id`, `custom_field_id`, `item_id`, and `custom_option_id`. Paginated collection tools (`projects_list`, `queries_list`, `work_packages_list`, `work_package_activities`, `work_package_available_projects`, `work_package_relation_candidates`, `work_package_available_watchers`, `work_package_revisions`, `time_entries_list`, `memberships_list`, global `users_list`, `portfolios_list`, `programs_list`, `labels_list`) accept optional `page_size` and `offset`, while unpaginated collections (`statuses_list`, `types_list`, `priorities_list`, `categories_list`, `versions_list`, `work_package_watchers_list`, `work_package_relations_list`, `custom_field_items_list`) do not.
 
-### Write and form tools
+- `projects_list`, `work_packages_list`, `versions_list`, `types_list`, and `users_list` support global queries when `project_id` is omitted. `users_list` keeps `available_assignees` (workspace with 404 fallback to project) when `project_id` is set and calls `GET /api/v3/users` when omitted.
+- `projects_list`, `work_packages_list`, `versions_list`, `users_list`, `time_entries_list`, `portfolios_list`, `programs_list`, `labels_list`, and `custom_field_items_list` accept a JSON `filters` array (`users_list` and `versions_list` accept `filters` only when `project_id` is omitted).
+- `memberships_list` accepts an optional `project_id` and generates the OpenProject project equality filter.
+
+### Write and form tools (15)
 
 ```text
 work_package_form_create
+work_package_form_update
 work_package_create
 work_package_update
+work_package_comment_create
 work_package_watchers_add
 work_package_watchers_remove
 work_package_relations_add
+work_package_relations_update
 work_package_relations_remove
+time_entry_form_create
+time_entry_form_update
+time_entry_create
+time_entry_update
+time_entry_delete
 ```
 
 Write inputs are intentionally narrow:
 
 | Tool | Required/important inputs | Effect |
 |---|---|---|
-| `work_package_form_create` | `project_id`, optional `merge_json` object | Validate/inspect a create form; never commits |
+| `work_package_form_create` | `project_id`, optional `merge_json` object | Validate/inspect a work package create form; never commits |
+| `work_package_form_update` | `work_package_id`, optional `merge_json` object | Validate/inspect a work package update form; never commits |
 | `work_package_create` | `project_id`, `type_id`, `subject`; optional `description`, `merge_json`, `dry_run` | Form bootstrap → validation → dynamic POST commit, unless dry-run |
-| `work_package_update` | `work_package_id` and at least one update field | GET lock version → validation form → dynamic PATCH commit, unless dry-run |
+| `work_package_update` | `work_package_id` and at least one update field; optional `merge_json`, `dry_run` | GET lock version → validation form → dynamic PATCH commit, unless dry-run |
+| `work_package_comment_create` | `work_package_id`, `comment`; optional `notify` | Post a comment activity on a work package |
 | `work_package_watchers_add` | `work_package_id`, `user_id` | Add watcher |
 | `work_package_watchers_remove` | `work_package_id`, `user_id` | Remove watcher |
-| `work_package_relations_add` | `work_package_id`, `to_work_package_id`, `relation_type` | Add relation |
+| `work_package_relations_add` | `work_package_id`, `to_work_package_id`, `relation_type`; optional `description`, `lag` | Add relation |
+| `work_package_relations_update` | `relation_id` and at least one of `relation_type`, `description`, `lag` | Update relation |
 | `work_package_relations_remove` | `relation_id` | Remove relation |
+| `time_entry_form_create` | optional `merge_json` object | Validate/inspect a time entry create form; never commits |
+| `time_entry_form_update` | `time_entry_id`, optional `merge_json` object | Validate/inspect a time entry update form; never commits |
+| `time_entry_create` | `hours` or `merge_json`; optional `spent_on`, `project_id`, `work_package_id`, `activity_id`, `comment`, `dry_run` | Form bootstrap → validation → dynamic POST commit, unless dry-run |
+| `time_entry_update` | `time_entry_id` and at least one update field; optional `merge_json`, `dry_run` | Validation form → dynamic PATCH commit (no `lockVersion`), unless dry-run |
+| `time_entry_delete` | `time_entry_id` | Delete time entry |
 
 `merge_json` must be an object, not a URL or arbitrary request envelope. It overlays flags/defaults; nested `_links` values merge by relation. `dry_run: true` returns the validated form and makes no commit/PATCH request. Validation errors and missing dynamic payload/commit links are returned as structured tool errors whose `details` object is deterministically capped at 4096 serialized bytes, with nested data limited to depth 8 and strings to 1024 bytes. Status, `message`, and `errorIdentifier` are prioritized when optional details are omitted, and credentials remain redacted. The local MCP server does not expose a generic `request(method, url, body)` tool.
+
+## OpenProject v18 /mcp parity and remaining APIv3 gaps
+
+Local `jinna mcp` covers OpenProject v18 capabilities that have direct public APIv3 endpoints: work package comments (`work_package_comment_create`), form-backed time entry CRUD (`time_entry_form_create`, `time_entry_form_update`, `time_entry_create`, `time_entry_update`, `time_entry_delete`, `time_entry_schema_get`, `time_entry_activity_get`), relation read/add/update/remove (`work_package_relation_get`, `work_package_relations_add`, `work_package_relations_update`, `work_package_relations_remove`), work package update form (`work_package_form_update`), global lists (`projects_list`, `work_packages_list`, `versions_list`, `types_list`, `users_list`), portfolios (`portfolios_list`, `portfolio_get`), programs (`programs_list`, `program_get`), labels (`labels_list`, `label_get`), custom fields by ID (`custom_field_get`), hierarchical custom field items (`custom_field_items_list`, `custom_field_item_get`), and custom options by ID (`custom_option_get`).
+
+A few capabilities in OpenProject's official `/mcp` server rely on internal Rails models or services and have **no public APIv3 collection/search endpoint**. `jinna` does not invent routes or proxy `/mcp`:
+
+| Official `/mcp` capability | APIv3 status & remaining gap | How to handle in `jinna` |
+|---|---|---|
+| Custom fields list/search (`search_custom_fields`) | APIv3 only exposes `GET /api/v3/custom_fields/{id}` (`custom_field_get`); there is no `GET /api/v3/custom_fields` index. | Discover applicable custom fields via form schemas (`work_package_form_create`, `work_package_form_update`, `time_entry_form_create`, `time_entry_form_update`). |
+| Custom field items label substring search (`search_custom_field_items`) | APIv3 exposes `GET /api/v3/custom_fields/{id}/items` (with `parent`, `depth`, `filters`) and `GET /api/v3/custom_field_items/{id}` for `hierarchical_list` fields (HTTP 422 for other formats), but has no server-side substring `label` filter parameter (official `/mcp` filters in memory). | Use `custom_field_items_list` / `custom_field_item_get` and filter returned items client-side if needed. |
+| Custom options collection | APIv3 only exposes `GET /api/v3/custom_options/{id}` (`custom_option_get`); there is no `GET /api/v3/custom_options` index. | Read allowed values from form schemas or fetch known IDs with `custom_option_get`. |
+| Time entry activities collection | APIv3 only exposes `GET /api/v3/time_entries/activities/{id}` (`time_entry_activity_get`); there is no `GET /api/v3/time_entries/activities` index. | Allowed activities for a context appear in `POST /api/v3/time_entries/form` (`_embedded.schema.activity._embedded.allowedValues`), and metadata appears in `GET /api/v3/time_entries/schema` (`time_entry_schema_get`). |
+| Global users search permissions (`search_users` vs `GET /api/v3/users`) | `GET /api/v3/users` requires global `manage_user` permission in OpenProject v18, whereas official `/mcp` `search_users` queries `User.visible`. | For non-admin tokens, pass `project_id` to `users_list` to query `available_assignees` (workspace with 404 fallback to project). |
+| Work package comments filtering (`list_work_package_comments`) | APIv3 has no comment-only filter endpoint; `GET /api/v3/work_packages/{id}/activities` returns all journals. | Call `work_package_activities` and read entries where `comment.raw` is populated. |
 
 ## Response and error boundary
 
